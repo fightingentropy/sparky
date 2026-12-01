@@ -1,9 +1,10 @@
 import { getUserFromRequest, json, readJsonBody, normalizeNickname, normalizeAvatar, type Env } from "./_lib/auth";
+import { materialsForEmail } from "./_lib/materials";
 
 type ProfileRow = { email: string; nickname: string | null; avatar: string | null };
 
 function userResponse(id: string, row: ProfileRow) {
-  return { user: { id, email: row.email, nickname: row.nickname ?? null, avatar: row.avatar ?? null } };
+  return { user: { id, email: row.email, nickname: row.nickname ?? null, avatar: row.avatar ?? null, materials: materialsForEmail(row.email) } };
 }
 
 // Avatar data URL (256 KB) plus JSON overhead.

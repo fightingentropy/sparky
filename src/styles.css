@@ -4416,7 +4416,8 @@ body[data-page="exams"] .exam-copy-icon{
   transition: transform 160ms var(--ease);
 }
 
-body[data-page="exams"] .exam-chatgpt-btn{
+body[data-page="exams"] .exam-chatgpt-btn,
+body[data-page="exams"] .exam-book-btn{
   text-decoration: none;
 }
 

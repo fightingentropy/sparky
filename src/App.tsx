@@ -373,7 +373,7 @@ function getPageHref(page: PageId): string {
 }
 
 export default function App() {
-  const { user, logout } = useAuth();
+  const { user, library, logout } = useAuth();
   const [authOpen, setAuthOpen] = useState(false);
   const [reduceMotion, setReduceMotion] = usePersistedState<boolean>("pref-reduce-motion", false, isBoolean);
   const [comfortableText, setComfortableText] = usePersistedState<boolean>("pref-comfortable-text", false, isBoolean);
@@ -1713,6 +1713,7 @@ export default function App() {
             <LearnPage
               isActive={page === "learn"}
               target={learnTarget}
+              materials={library}
               onOpenExam={openPracticeExam}
               onOpenNote={handleOpenNote}
             />

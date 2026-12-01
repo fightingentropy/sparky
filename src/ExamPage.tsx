@@ -34,6 +34,7 @@ import {
 import { writeClipboardText } from "./clipboard";
 import { getExamClipboardText, getQuestionClipboardText } from "./examClipboard";
 import { getQuestionChatGPTUrl } from "./chatgptQuestion";
+import { loadQuestionBookLinker, type QuestionBookLink, type QuestionBookLinker } from "./examBookReferenceLoader";
 import { isAdminUser } from "./userAccess";
 import { buildOptionFeedback } from "./examOptionExplanations";
 import {
@@ -193,8 +194,23 @@ type Props = {
 };
 
 export function ExamPage({ isActive, practiceTarget, hiddenExamIds = [] }: Props) {
-  const { user, loading: authLoading } = useAuth();
+  const { user, library, loading: authLoading } = useAuth();
   const canUseQuestionFlags = !authLoading && !isAdminUser(user);
+  // "Read about this in the book": only for an account with library books.
+  const [bookLinker, setBookLinker] = useState<QuestionBookLinker | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setBookLinker(null);
+    if (library.length === 0) return;
+    loadQuestionBookLinker(library)
+      .then((linker) => {
+        if (!cancelled) setBookLinker(() => linker);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [library]);
   const [examMenuOpen, setExamMenuOpen] = useState(false);
   const examMenuRef = useRef<HTMLDivElement>(null);
   const [testMenuOpen, setTestMenuOpen] = useState(false);
@@ -645,6 +661,15 @@ export function ExamPage({ isActive, practiceTarget, hiddenExamIds = [] }: Props
     () => activeSectionGroups.flatMap((g) => g.questions),
     [activeSectionGroups]
   );
+  const bookLinks = useMemo(() => {
+    const links = new Map<number, QuestionBookLink>();
+    if (!bookLinker) return links;
+    for (const question of questions) {
+      const link = bookLinker(question);
+      if (link) links.set(question.number, link);
+    }
+    return links;
+  }, [bookLinker, questions]);
   const total = questions.length;
   const passMark = useMemo(() => (exam ? getPassMark(exam, total) : 0), [exam, total]);
 
@@ -1324,6 +1349,7 @@ export function ExamPage({ isActive, practiceTarget, hiddenExamIds = [] }: Props
                 flagged={canUseQuestionFlags && flaggedQuestionNumbers.has(question.number)}
                 onToggleFlag={() => toggleQuestionFlag(question.number)}
                 showFlagAction={canUseQuestionFlags}
+                bookLink={bookLinks.get(question.number) ?? null}
                 keyboardShortcutActive={
                   !submitted && question.number === questions[focusQuestionIndex]?.number
                 }
@@ -1479,9 +1505,20 @@ type QuestionCardProps = {
   flagged: boolean;
   onToggleFlag: () => void;
   showFlagAction: boolean;
+  /** Where the admin's library book covers this question, when it does. */
+  bookLink?: QuestionBookLink | null;
   keyboardShortcutActive: boolean;
   onActivate: () => void;
 };
+
+function BookIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 7C10.2 5.7 7.8 5 4.5 5v12.5c3.3 0 5.7.7 7.5 2 1.8-1.3 4.2-2 7.5-2V5c-3.3 0-5.7.7-7.5 2Z" />
+      <path d="M12 7v12.5" />
+    </svg>
+  );
+}
 
 function ChatGPTIcon() {
   return (
@@ -1499,6 +1536,7 @@ export function QuestionCard({
   flagged,
   onToggleFlag,
   showFlagAction,
+  bookLink,
   keyboardShortcutActive,
   onActivate
 }: QuestionCardProps) {
@@ -1696,6 +1734,18 @@ export function QuestionCard({
           >
             <ChatGPTIcon />
           </a>
+          {bookLink ? (
+            <a
+              className="exam-copy-btn exam-book-btn"
+              href={bookLink.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Read about question ${question.number} in ${bookLink.label}`}
+              title={`Read in ${bookLink.label}`}
+            >
+              <BookIcon />
+            </a>
+          ) : null}
           {!submitted && showFlagAction ? (
             <button
               type="button"

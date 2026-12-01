@@ -355,6 +355,9 @@ private struct ExamSessionView: View {
     let progressStore: ProgressStore
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(ContentStore.self) private var contentStore
+    @Environment(AuthStore.self) private var authStore
+    @State private var openedBook: LibraryReaderTarget?
     @State private var currentIndex = 0
     @State private var didRestorePosition = false
     @State private var showingNavigator = false
@@ -382,6 +385,18 @@ private struct ExamSessionView: View {
     private var score: ExamScore {
         progressStore.score(for: test, in: exam)
     }
+
+    /// The first of the account's library books that covers the question, and where.
+    /// Only the admin account has library books, so this is nil for everyone else.
+    private func bookLink(for question: ExamQuestion) -> (reference: BookReference, target: LibraryReaderTarget)? {
+        for material in authStore.user?.materials ?? [] {
+            guard let reference = contentStore.bookReference(materialID: material.id, questionID: question.id),
+                  let target = LibraryReaderTarget(material: material, reference: reference)
+            else { continue }
+            return (reference, target)
+        }
+        return nil
+    }
     private var canReset: Bool {
         progress.submitted ||
             !progress.answers.isEmpty ||
@@ -402,11 +417,17 @@ private struct ExamSessionView: View {
                                 resultBanner
                             }
                             questionHeader(question)
+                            let bookLink = bookLink(for: question)
                             QuestionCard(
                                 question: question,
                                 selectedAnswer: progress.answers[question.number],
                                 submitted: progress.submitted,
                                 answerRevealed: revealedAnswerQuestionIDs.contains(question.id),
+                                bookReference: bookLink?.reference,
+                                onOpenBook: {
+                                    Haptics.selection()
+                                    openedBook = bookLink?.target
+                                },
                                 onToggleAnswer: {
                                     if revealedAnswerQuestionIDs.contains(question.id) {
                                         revealedAnswerQuestionIDs.remove(question.id)
@@ -483,6 +504,9 @@ private struct ExamSessionView: View {
             }
         }
         .safeAreaInset(edge: .bottom) { examControls }
+        .fullScreenCover(item: $openedBook) { target in
+            LibraryReaderSheet(target: target)
+        }
         .sheet(isPresented: $showingNavigator) {
             QuestionNavigatorSheet(
                 exam: exam,
@@ -810,6 +834,9 @@ private struct QuestionCard: View {
     let selectedAnswer: ExamChoice?
     let submitted: Bool
     let answerRevealed: Bool
+    /// Where the admin's library book covers this question, when it does.
+    var bookReference: BookReference? = nil
+    var onOpenBook: () -> Void = {}
     let onToggleAnswer: () -> Void
     let onSelect: (ExamChoice) -> Void
 
@@ -844,6 +871,21 @@ private struct QuestionCard: View {
                             ? "Hides the answer preview"
                             : "Reveals the correct answer without submitting the exam"
                     )
+                }
+
+                if let bookReference {
+                    Button(action: onOpenBook) {
+                        Label("Read in the book", systemImage: "book")
+                            .labelStyle(.iconOnly)
+                            .font(.sparky(.caption, weight: .semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.circle)
+                    .controlSize(.small)
+                    .tint(Color.sparkyText)
+                    .accessibilityIdentifier("exam.question.book-link")
+                    .accessibilityLabel("Read about this in \(bookReference.label)")
+                    .accessibilityHint("Opens the book at that page")
                 }
 
                 Menu {

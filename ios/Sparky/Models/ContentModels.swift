@@ -272,6 +272,49 @@ struct LearnStage: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
+/// One library book's question references, as exported in book-references.json:
+/// delivered question id to "page" or "page|section".
+struct BookReferenceFile: Codable, Hashable, Sendable {
+    let materialID: String
+    let shortTitle: String
+    let references: [String: String]
+
+    private enum CodingKeys: String, CodingKey {
+        case materialID = "materialId"
+        case shortTitle
+        case references
+    }
+}
+
+/// The page of a library book that covers an exam question.
+struct BookReference: Hashable, Sendable {
+    let bookTitle: String
+    let page: String
+    let section: String?
+
+    /// Reads a stored "page" or "page|section" value; anything else is no reference.
+    init?(storedValue: String, bookTitle: String) {
+        let parts = storedValue.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count <= 2, let page = parts.first,
+              page.range(of: "^[0-9]{1,3}$", options: .regularExpression) != nil
+        else { return nil }
+        let section = parts.count == 2 ? parts[1] : nil
+        if let section,
+           section.range(of: "^(?:[1-9](?:\\.[0-9]{1,2}){0,3}|[A-D][0-9]?)$", options: .regularExpression) == nil {
+            return nil
+        }
+        self.bookTitle = bookTitle
+        self.page = page
+        self.section = section
+    }
+
+    /// e.g. "Guidance Note 3, section 2.6.7, page 68".
+    var label: String {
+        if let section { return "\(bookTitle), section \(section), page \(page)" }
+        return "\(bookTitle), page \(page)"
+    }
+}
+
 struct LearnRoadmap: Codable, Hashable, Sendable {
     let title: String
     let summary: String

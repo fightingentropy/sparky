@@ -2,7 +2,24 @@ const API_BASE = "/api";
 const REQUEST_TIMEOUT_MS = 15_000;
 export const TOKEN_STORAGE_KEY = "sparky-token";
 
-export type ApiUser = { id: string; email: string; nickname: string | null; avatar: string | null };
+/**
+ * A private study material from the admin's library (see
+ * functions/api/_lib/materials.ts). `url` is a same-origin path under
+ * /api/materials/ that only opens once a reading session has been started.
+ */
+export type LibraryMaterial = {
+  id: string;
+  kind: "book";
+  group: string;
+  title: string;
+  series: string | null;
+  publisher: string | null;
+  edition: string | null;
+  url: string;
+  cover: { background: string; band: string };
+};
+/** `materials` is empty (or absent, from an older API) for every account but the admin's. */
+export type ApiUser = { id: string; email: string; nickname: string | null; avatar: string | null; materials?: LibraryMaterial[] };
 type AuthResponse = { token: string; user: ApiUser };
 type MeResponse = { user: ApiUser };
 export type ProfileUpdate = { nickname?: string | null; avatar?: string | null };
@@ -98,6 +115,26 @@ export async function login(email: string, password: string): Promise<AuthRespon
   });
   setToken(data.token);
   return data;
+}
+
+/** True for the only kind of address a library material may open at. */
+export function isLibraryMaterialUrl(url: unknown): url is string {
+  return typeof url === "string" && /^\/api\/materials\/[a-z0-9][a-z0-9-]*$/.test(url);
+}
+
+/**
+ * Lets library books open in their own tab: swaps the bearer token for the
+ * HttpOnly reading cookie. Only succeeds for the admin account.
+ */
+export async function startLibrarySession(): Promise<void> {
+  await request("/materials/session", { method: "POST" });
+}
+
+/** Ends the reading session on sign-out. Best effort: the cookie also expires by itself. */
+export async function endLibrarySession(): Promise<void> {
+  try {
+    await request("/materials/session", { method: "DELETE" });
+  } catch {}
 }
 
 export async function getMe(): Promise<MeResponse> {

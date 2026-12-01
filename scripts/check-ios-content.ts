@@ -166,6 +166,7 @@ async function verifyExamIndexParity(
   );
 
   const expectedManifestPaths = new Set([
+    "book-references.json",
     "calculators.json",
     "cheat-sheet.json",
     "exam-index.json",
