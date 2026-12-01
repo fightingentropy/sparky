@@ -162,3 +162,66 @@ describe("Learn detail drawer", () => {
     expect(renderDetail("not-a-node")).toBe("");
   });
 });
+
+describe("Learn materials shelf", () => {
+  const book = {
+    id: "guidance-note-3",
+    kind: "book" as const,
+    group: "Books",
+    title: "Inspection & Testing",
+    series: "Guidance Note 3",
+    publisher: null,
+    edition: "BS 7671:2018+A2:2022",
+    url: "/api/materials/guidance-note-3",
+    cover: { background: "#f4a81d", band: "#b5533c" }
+  };
+
+  function renderWith(materials: Parameters<typeof LearnPage>[0]["materials"]) {
+    return renderToStaticMarkup(
+      <LearnPage isActive target={null} materials={materials} onOpenExam={noop} onOpenNote={noop} />
+    );
+  }
+
+  it("is hidden when the account has no materials", () => {
+    expect(renderPage()).not.toContain("learn-materials");
+    expect(renderWith([])).not.toContain("learn-materials");
+    expect(renderWith(null)).not.toContain("learn-materials");
+  });
+
+  it("lists a book under Materials, Books as a link to its reading page", () => {
+    const markup = renderWith([book]);
+
+    expect(markup).toContain(">Materials</span>");
+    expect(markup).toContain(">Books</h3>");
+    expect(markup).toContain('href="/api/materials/guidance-note-3"');
+    expect(markup).toContain('target="_blank"');
+    expect(markup).toContain('rel="noopener noreferrer"');
+    expect(markup).toContain("Guidance Note 3: Inspection &amp; Testing. Opens the book in a new tab");
+    expect(markup).toContain("BS 7671:2018+A2:2022");
+  });
+
+  it("starts folded to its header, with the books still in the page", () => {
+    const markup = renderWith([book, { ...book, id: "second" }]);
+
+    expect(markup).toContain('aria-expanded="false"');
+    expect(markup).toContain('aria-controls="learn-materials-body"');
+    expect(markup).toContain(">2 books · private to you</span>");
+    expect(markup).toMatch(/id="learn-materials-body"[^>]*hidden=""/);
+    expect(markup).toContain('href="/api/materials/guidance-note-3"');
+  });
+
+  it("drops entries that do not open inside Sparky and ignores unsafe cover colours", () => {
+    const markup = renderWith([
+      { ...book, id: "script", url: "javascript:alert(1)" },
+      { ...book, id: "elsewhere", url: "https://library.example/book" },
+      { ...book, id: "escape", url: "/api/materials/../auth/me" },
+      { ...book, id: "styled", cover: { background: "red;position:fixed", band: "#b5533c" } }
+    ]);
+
+    expect(markup).not.toContain("javascript:");
+    expect(markup).not.toContain("library.example");
+    expect(markup).not.toContain("auth/me");
+    expect(markup).not.toContain("position:fixed");
+    expect(markup.match(/class="learn-book"/g)).toHaveLength(1);
+  });
+});

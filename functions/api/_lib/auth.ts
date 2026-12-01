@@ -4,6 +4,8 @@ export { VALID_EXAM_IDS } from "./validExamIds";
 export interface Env {
   DB: D1Database;
   JWT_SECRET: string;
+  /** Private bucket holding the admin's library files (see _lib/materials.ts). */
+  LIBRARY?: R2Bucket;
 }
 
 export type SessionUser = { id: string; email: string };
@@ -13,6 +15,9 @@ export async function getUserFromRequest(request: Request, env: Env): Promise<Se
   if (!auth?.startsWith("Bearer ")) return null;
   const payload = await verifyJWT(auth.slice(7), env.JWT_SECRET);
   if (!payload || typeof payload.sub !== "string" || typeof payload.email !== "string") return null;
+  // Tokens minted for one purpose (e.g. the library reading cookie) carry an
+  // audience and are never an account session.
+  if (payload.aud !== undefined) return null;
   // Account deletion immediately invalidates existing sessions, including sync.
   const account = await env.DB.prepare("SELECT id FROM users WHERE id = ? AND email = ?")
     .bind(payload.sub, payload.email).first();

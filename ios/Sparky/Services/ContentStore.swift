@@ -46,6 +46,7 @@ final class ContentStore {
     @ObservationIgnored private let learnNodeIndex: [String: LearnNodeLocation]
     @ObservationIgnored private let loader: ContentResourceLoader
     @ObservationIgnored private var cachedExams: [String: Exam] = [:]
+    @ObservationIgnored private var cachedBookReferences: [BookReferenceFile]?
 
     convenience init(bundle: Bundle = .main) throws {
         try self.init(loader: ContentResourceLoader(bundle: bundle))
@@ -105,6 +106,7 @@ final class ContentStore {
 
         let expectedPaths = Set(
             [
+                "book-references.json",
                 "calculators.json",
                 "cheat-sheet.json",
                 "exam-index.json",
@@ -175,6 +177,22 @@ final class ContentStore {
         }
         cachedExams[id] = exam
         return exam
+    }
+
+    /// Where the library book with this material id covers a delivered question, if it does.
+    /// The reference file is read on first use: only an account with library books asks.
+    func bookReference(materialID: String, questionID: String) -> BookReference? {
+        if cachedBookReferences == nil {
+            cachedBookReferences = (try? loader.decodeVerified(
+                [BookReferenceFile].self,
+                at: "book-references.json",
+                manifest: manifest
+            )) ?? []
+        }
+        guard let book = cachedBookReferences?.first(where: { $0.materialID == materialID }),
+              let value = book.references[questionID]
+        else { return nil }
+        return BookReference(storedValue: value, bookTitle: book.shortTitle)
     }
 }
 

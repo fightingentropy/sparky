@@ -86,3 +86,18 @@ Every delivered question resolves at least one source record, and every calculat
 The practice questions are owned by Erlin Hoxha, as confirmed on 4 September 2026. Question-bank records are classified as exam convention and do not require question-ownership or licensing confirmation. Their SHA-256 values fingerprint the local JSON only. Focused standards records preserve existing section/table citations and hash the citation metadata, not the referenced publication. The generated manifest separately hashes the transformed delivered content.
 
 Question ownership is separate from technical accuracy: records marked `needsEditorialConfirmation` still require checking against the applicable official edition before safety-critical or assessment use. Licensing flags on third-party standards references and standards-derived quick references concern those publications, not ownership of the practice questions.
+
+## Private library (admin only)
+
+The admin account has a private study library: a **Materials** shelf on the Learn tab, and a book button on exam questions that opens the book at the page covering that question. No other account sees either.
+
+- The book files are not in this repository, the site's static assets or the app bundle. They live in the private `sparky-library` R2 bucket and are served only by `functions/api/materials/[id].ts`, to the admin account (the same list as `src/userAccess.ts`).
+- The web app swaps its sign-in token for a short HttpOnly reading cookie (`POST /api/materials/session`) so a book can open in its own tab; the iOS app sends its token directly and shows the book in an in-app reader.
+- `src/exam-book-references/<book>.json` maps each question, by a fingerprint of its wording, to a page of the book (`"68|2.6.7"`) or to `null` when the book does not cover it. It holds page and section numbers only. `src/examBookReferences.test.ts` fails if a delivered question has no entry, so new or reworded questions need a page (or `null`) added.
+
+Upload or replace a book from your own copy:
+
+```sh
+bun run library:seed -- --local ~/path/to/guidance-note-3.html    # local dev (wrangler pages dev)
+bun run library:seed -- --remote ~/path/to/guidance-note-3.html   # production bucket
+```

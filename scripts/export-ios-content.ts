@@ -10,6 +10,11 @@ import {
   CONTENT_SCHEMA_VERSION,
   type ContentSource,
 } from "../src/contentSchema";
+import {
+  parseBookReference,
+  questionReferenceKey,
+  type BookReferenceFile,
+} from "../src/examBookReferences";
 import { applyExamContentSource } from "../src/examContentSource";
 import { applyExamExplanationEnhancements } from "../src/examExplanationEnhancements";
 import { buildOptionFeedback } from "../src/examOptionExplanations";
@@ -27,6 +32,7 @@ import { PRIMARY_EXAM_IDS } from "../src/examTaxonomy";
 const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const EXAM_SOURCE_DIR = join(ROOT_DIR, "src", "exam-data");
 const EXAM_IMAGE_DIR = join(ROOT_DIR, "public", "exam-images");
+const BOOK_REFERENCE_DIR = join(ROOT_DIR, "src", "exam-book-references");
 const CONTENT_OUTPUT_DIR = process.env.SPARKY_CONTENT_OUTPUT_DIR
   ? resolve(process.env.SPARKY_CONTENT_OUTPUT_DIR)
   : join(ROOT_DIR, "ios", "Sparky", "Resources", "Content");
@@ -435,6 +441,48 @@ async function validateExportedExam(exam: ExportedExam): Promise<void> {
   }
 }
 
+/**
+ * The web app looks a question's book page up by a fingerprint of its wording.
+ * The native app gets the same links keyed by delivered question id instead,
+ * so it never has to reproduce that fingerprint. Questions the book does not
+ * cover are simply absent.
+ */
+async function makeBookReferences(exams: readonly ExportedExam[]): Promise<BookReferenceFile[]> {
+  const fileNames = (await readdir(BOOK_REFERENCE_DIR))
+    .filter((name) => extname(name) === ".json")
+    .sort((left, right) => left.localeCompare(right, "en-GB"));
+
+  const books: BookReferenceFile[] = [];
+  for (const fileName of fileNames) {
+    const source = JSON.parse(await readFile(join(BOOK_REFERENCE_DIR, fileName), "utf8")) as BookReferenceFile;
+    requireNonEmpty(source.materialId, `${fileName} materialId`);
+    requireNonEmpty(source.shortTitle, `${fileName} shortTitle`);
+    if (source.materialId !== basename(fileName, ".json")) {
+      fail(`${fileName} contains material id ${JSON.stringify(source.materialId)}`);
+    }
+    for (const [key, value] of Object.entries(source.references)) {
+      if (value !== null && !parseBookReference(value)) {
+        fail(`${fileName} has a malformed reference ${JSON.stringify(value)} for ${key}`);
+      }
+    }
+
+    const references: Record<string, string> = {};
+    for (const exam of exams) {
+      for (const test of exam.tests) {
+        for (const section of test.sections) {
+          for (const question of section.questions) {
+            const value = source.references[questionReferenceKey(question)];
+            if (typeof value === "string") references[question.id] = value;
+          }
+        }
+      }
+    }
+    books.push({ materialId: source.materialId, shortTitle: source.shortTitle, references });
+  }
+  requireUniqueIds(books.map((book) => ({ id: book.materialId })), "book references");
+  return books;
+}
+
 function sha256(value: string | Uint8Array): string {
   return createHash("sha256").update(value).digest("hex");
 }
@@ -606,7 +654,10 @@ async function main(): Promise<void> {
 
   validateLearnRoadmap(new Set(indexEntries.map((entry) => entry.id)));
 
+  const bookReferences = await makeBookReferences(exportedExams);
+
   await Promise.all([
+    writeCompactJson(join(CONTENT_OUTPUT_DIR, "book-references.json"), bookReferences),
     writeCompactJson(join(CONTENT_OUTPUT_DIR, "learn-roadmap.json"), LEARN_ROADMAP),
     writeCompactJson(
       join(CONTENT_OUTPUT_DIR, "calculators.json"),
@@ -632,6 +683,7 @@ async function main(): Promise<void> {
   ]);
 
   const contentPaths = [
+    "book-references.json",
     "calculators.json",
     "cheat-sheet.json",
     "exam-index.json",

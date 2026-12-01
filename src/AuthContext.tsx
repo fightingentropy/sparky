@@ -1,12 +1,33 @@
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from "react";
 import { clearLocalExamProgress, clearLocalExamProgressOnAuthFailure } from "./examProgressSync";
-import { login as apiLogin, signup as apiSignup, getMe, updateProfile as apiUpdateProfile, setToken, ApiError, type ApiUser, type ProfileUpdate } from "./api";
+import {
+  login as apiLogin,
+  signup as apiSignup,
+  getMe,
+  updateProfile as apiUpdateProfile,
+  setToken,
+  startLibrarySession,
+  endLibrarySession,
+  isLibraryMaterialUrl,
+  ApiError,
+  type ApiUser,
+  type LibraryMaterial,
+  type ProfileUpdate
+} from "./api";
 
 type User = ApiUser;
+
+const NO_MATERIALS: readonly LibraryMaterial[] = [];
+const LIBRARY_SESSION_RENEW_MS = 6 * 3600 * 1000;
 
 type AuthState = {
   user: User | null;
   loading: boolean;
+  /**
+   * The admin's private library, once its books can actually be opened (the
+   * reading session is in place). Empty for every other account.
+   */
+  library: readonly LibraryMaterial[];
   login: (email: string, password: string) => Promise<void>;
   signup: (email: string, password: string) => Promise<void>;
   updateProfile: (update: ProfileUpdate) => Promise<void>;
@@ -16,6 +37,7 @@ type AuthState = {
 const AuthContext = createContext<AuthState>({
   user: null,
   loading: true,
+  library: NO_MATERIALS,
   login: async () => {},
   signup: async () => {},
   updateProfile: async () => {},
@@ -37,6 +59,7 @@ export function useAuth() {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [library, setLibrary] = useState<readonly LibraryMaterial[]>(NO_MATERIALS);
 
   useEffect(() => {
     if (!hasStoredToken()) {
@@ -61,6 +84,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setLoading(false));
   }, []);
 
+  // Books open in their own tab, which needs the reading cookie. The shelf and
+  // the question links only appear once it is set, so a link never dead-ends.
+  const userId = user?.id ?? null;
+  const userMaterials = user?.materials;
+  useEffect(() => {
+    const materials = (userMaterials ?? []).filter((material) => isLibraryMaterialUrl(material?.url));
+    if (!userId || materials.length === 0) {
+      setLibrary(NO_MATERIALS);
+      return;
+    }
+    let cancelled = false;
+    let startedAt = 0;
+    const start = () => {
+      startedAt = Date.now();
+      startLibrarySession()
+        .then(() => {
+          if (!cancelled) setLibrary(materials);
+        })
+        .catch(() => {
+          if (!cancelled) setLibrary(NO_MATERIALS);
+        });
+    };
+    start();
+    // The cookie lasts 12 hours and an installed app can stay open for days:
+    // renew it when the app comes back into view after a long while.
+    const renew = () => {
+      if (document.visibilityState === "visible" && Date.now() - startedAt > LIBRARY_SESSION_RENEW_MS) start();
+    };
+    document.addEventListener("visibilitychange", renew);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", renew);
+    };
+  }, [userId, userMaterials]);
+
   const login = useCallback(async (email: string, password: string) => {
     const res = await apiLogin(email, password);
     setUser(res.user);
@@ -77,6 +135,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
+    // While the token is still there: the cookie is cleared for whoever asks.
+    void endLibrarySession();
     setToken(null);
     setUser(null);
     // Answers stored on this device belong to the account that just left; the
@@ -88,7 +148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, signup, updateProfile, logout }}>
+    <AuthContext.Provider value={{ user, loading, library, login, signup, updateProfile, logout }}>
       {children}
     </AuthContext.Provider>
   );

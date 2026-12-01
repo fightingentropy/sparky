@@ -6,3 +6,9 @@ pages_build_output_dir = "dist"
 binding = "DB"
 database_name = "sparky-db"
 database_id = "b38c9adc-5e65-4a49-84f3-ee636a23ab89"
+
+# Private files for the admin's study library (Learn > Materials). Served only
+# by functions/api/materials/[id].ts; nothing in this bucket is public.
+[[r2_buckets]]
+binding = "LIBRARY"
+bucket_name = "sparky-library"

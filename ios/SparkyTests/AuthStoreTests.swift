@@ -84,6 +84,90 @@ final class AuthAPIClientTests: XCTestCase {
         XCTAssertEqual(user.displayName, "electrician@example.com")
     }
 
+    func testUserWithoutMaterialsHasAnEmptyShelf() throws {
+        let user = try JSONDecoder().decode(
+            SparkyUser.self,
+            from: Data(#"{"id":"user-1","email":"electrician@example.com","nickname":null,"avatar":null}"#.utf8)
+        )
+
+        XCTAssertEqual(user.materials, [])
+    }
+
+    func testUserDecodesPrivateLibraryMaterials() throws {
+        let json = #"""
+        {"id":"user-1","email":"electrician@example.com","nickname":null,"avatar":null,"materials":[
+          {"id":"sample-book","kind":"book","group":"Books","title":"Inspection & Testing","series":"Guidance Note 3",
+           "publisher":null,"edition":"BS 7671:2018+A2:2022","url":"/api/materials/sample-book",
+           "cover":{"background":"#f4a81d","band":"#b5533c"}},
+          {"id":"elsewhere","kind":"book","group":" ","title":"Loose Notes","series":null,
+           "publisher":null,"edition":null,"url":"https://library.example/m/elsewhere","cover":null}
+        ]}
+        """#
+        let user = try JSONDecoder().decode(SparkyUser.self, from: Data(json.utf8))
+
+        XCTAssertEqual(user.materials.map(\.id), ["sample-book", "elsewhere"])
+        let book = try XCTUnwrap(user.materials.first)
+        XCTAssertEqual(book.readingURL()?.absoluteString, "https://electrics.pages.dev/api/materials/sample-book")
+        XCTAssertEqual(
+            book.readingURL(page: "68")?.absoluteString,
+            "https://electrics.pages.dev/api/materials/sample-book#page-68"
+        )
+        XCTAssertNil(book.readingURL(page: "68#x"))
+        XCTAssertEqual(book.shelfTitle, "Books")
+        XCTAssertEqual(book.headline, "Guidance Note 3")
+        XCTAssertEqual(book.subheadline, "Inspection & Testing")
+        XCTAssertEqual(book.spokenName, "Guidance Note 3: Inspection & Testing")
+
+        // The token that opens a book only ever goes to the account service: a material
+        // pointing anywhere else cannot be opened. A blank group falls back to Books.
+        let loose = user.materials[1]
+        XCTAssertNil(loose.readingURL())
+        XCTAssertEqual(loose.shelfTitle, "Books")
+        XCTAssertEqual(loose.headline, "Loose Notes")
+        XCTAssertNil(loose.subheadline)
+    }
+
+    func testMaterialPathsCannotLeaveTheLibrary() throws {
+        func material(url: String) throws -> LibraryMaterial {
+            try JSONDecoder().decode(
+                LibraryMaterial.self,
+                from: JSONSerialization.data(withJSONObject: ["id": "x", "title": "X", "url": url])
+            )
+        }
+
+        XCTAssertNil(try material(url: "/api/materials/../auth/me").readingURL())
+        XCTAssertNil(try material(url: "//evil.example/api/materials/x").readingURL())
+        XCTAssertNil(try material(url: "/api/auth/me").readingURL())
+        XCTAssertNotNil(try material(url: "/api/materials/x").readingURL())
+    }
+
+    func testBookReferenceReadsStoredPageAndSection() {
+        let full = BookReference(storedValue: "68|2.6.7", bookTitle: "Guidance Note 3")
+        XCTAssertEqual(full?.page, "68")
+        XCTAssertEqual(full?.section, "2.6.7")
+        XCTAssertEqual(full?.label, "Guidance Note 3, section 2.6.7, page 68")
+
+        let pageOnly = BookReference(storedValue: "11", bookTitle: "Guidance Note 3")
+        XCTAssertNil(pageOnly?.section)
+        XCTAssertEqual(pageOnly?.label, "Guidance Note 3, page 11")
+
+        XCTAssertEqual(BookReference(storedValue: "172|A1", bookTitle: "B")?.section, "A1")
+        XCTAssertNil(BookReference(storedValue: "", bookTitle: "B"))
+        XCTAssertNil(BookReference(storedValue: "page-68", bookTitle: "B"))
+        XCTAssertNil(BookReference(storedValue: "68|2.6.7|x", bookTitle: "B"))
+        XCTAssertNil(BookReference(storedValue: "68|<script>", bookTitle: "B"))
+    }
+
+    func testUnreadableMaterialsNeverBlockSignIn() throws {
+        let user = try JSONDecoder().decode(
+            SparkyUser.self,
+            from: Data(#"{"id":"user-1","email":"electrician@example.com","materials":[{"id":7}]}"#.utf8)
+        )
+
+        XCTAssertEqual(user.id, "user-1")
+        XCTAssertEqual(user.materials, [])
+    }
+
     func testProfileCanExplicitlyClearAvatarWithoutTouchingNickname() async throws {
         MockAuthURLProtocol.handler = { request in
             XCTAssertEqual(request.url?.path, "/api/profile")

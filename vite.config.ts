@@ -85,7 +85,8 @@ export default defineConfig({
           })
         ],
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/(privacy|support|delete-account)(\.html)?\/?$/],
+        // /api: a library book opens as a page of its own (functions/api/materials).
+        navigateFallbackDenylist: [/^\/(privacy|support|delete-account)(\.html)?\/?$/, /^\/api\//],
         cleanupOutdatedCaches: true,
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         runtimeCaching: [

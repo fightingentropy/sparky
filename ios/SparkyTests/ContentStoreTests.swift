@@ -10,7 +10,7 @@ final class ContentStoreTests: XCTestCase {
         XCTAssertEqual(store.manifest.schemaVersion, 1)
         XCTAssertEqual(store.manifest.contentSchemaVersion, 3)
         XCTAssertEqual(store.manifest.contentHash.count, 64)
-        XCTAssertEqual(store.manifest.files.count, 16)
+        XCTAssertEqual(store.manifest.files.count, 17)
         XCTAssertEqual(store.catalog.schemaVersion, 3)
         XCTAssertEqual(store.catalog.examCount, 12)
         XCTAssertEqual(store.catalog.exams.count, 12)
@@ -29,6 +29,24 @@ final class ContentStoreTests: XCTestCase {
         let swatches = store.notes.flatMap { $0.legend ?? [] }.compactMap(\.swatch)
         XCTAssertTrue(swatches.contains { if case .color = $0 { true } else { false } })
         XCTAssertTrue(swatches.contains { if case .colors = $0 { true } else { false } })
+    }
+
+    @MainActor
+    func testFindsTheBookPageForCoveredQuestionsOnly() throws {
+        let store = try ContentStore(contentDirectory: contentDirectory)
+        let exam = try store.loadExam(id: "initial-verification")
+        let references = exam.tests.flatMap(\.questions).compactMap {
+            store.bookReference(materialID: "guidance-note-3", questionID: $0.id)
+        }
+
+        XCTAssertFalse(references.isEmpty)
+        for reference in references {
+            XCTAssertEqual(reference.bookTitle, "Guidance Note 3")
+            let page = try XCTUnwrap(Int(reference.page))
+            XCTAssertTrue((6...189).contains(page), "page \(page)")
+        }
+        XCTAssertNil(store.bookReference(materialID: "guidance-note-3", questionID: "no-such-question"))
+        XCTAssertNil(store.bookReference(materialID: "no-such-book", questionID: exam.tests[0].questions[0].id))
     }
 
     @MainActor

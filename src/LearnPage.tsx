@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { LibraryMaterial } from "./api";
 import { CHEAT_SHEET_SECTIONS } from "./cheatSheetSections";
 import { EXAM_REGISTRY, type ExamId } from "./examRegistry";
 import {
@@ -13,6 +14,7 @@ import {
   type LearnStatus,
   type LearnTopic
 } from "./learnRoadmap";
+import { LearnMaterials } from "./LearnMaterials";
 import { scrollIntoViewSafely } from "./scroll";
 import { useFocusTrap } from "./useFocusTrap";
 import { usePersistedState } from "./usePersistedState";
@@ -44,6 +46,8 @@ type Props = {
   isActive: boolean;
   /** A node to reveal and open, e.g. chosen in the command palette. */
   target: { nodeId: string; nonce: number } | null;
+  /** The signed-in account's private library shelf; empty for everyone else. */
+  materials?: readonly LibraryMaterial[] | null;
   onOpenExam: (examId: ExamId) => void;
   onOpenNote: (noteId: string) => void;
 };
@@ -616,7 +620,7 @@ function ResetDialog({ count, onCancel, onConfirm }: { count: number; onCancel: 
 
 // ── Page ───────────────────────────────────────────────────────────────────
 
-export function LearnPage({ isActive, target, onOpenExam, onOpenNote }: Props) {
+export function LearnPage({ isActive, target, materials, onOpenExam, onOpenNote }: Props) {
   const [progress, setProgress] = usePersistedState<LearnProgress>(LEARN_PROGRESS_STORAGE_KEY, {}, isLearnProgress);
   const [openNodeId, setOpenNodeId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -858,6 +862,8 @@ export function LearnPage({ isActive, target, onOpenExam, onOpenNote }: Props) {
           <p className="learn-progress-done">Every topic is done. Revisit any of them below whenever you like.</p>
         )}
       </section>
+
+      <LearnMaterials materials={materials} />
 
       <ul className="learn-legend" aria-label="Map key">
         <li><span className="learn-swatch is-topic" aria-hidden="true" />Core topic</li>

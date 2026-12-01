@@ -106,3 +106,39 @@ describe("question answer explanations", () => {
     expect(markup).toContain(unreviewed.explanation);
   });
 });
+
+describe("question book link", () => {
+  function renderWithBookLink(bookLink: { url: string; label: string } | null) {
+    return renderToStaticMarkup(
+      <QuestionCard
+        question={question}
+        selected={undefined}
+        submitted={false}
+        onSelect={() => {}}
+        flagged={false}
+        onToggleFlag={() => {}}
+        showFlagAction={false}
+        bookLink={bookLink}
+        keyboardShortcutActive={false}
+        onActivate={() => {}}
+      />
+    );
+  }
+
+  it("is absent unless the account's library covers the question", () => {
+    expect(renderQuestion(false)).not.toContain("exam-book-btn");
+    expect(renderWithBookLink(null)).not.toContain("exam-book-btn");
+  });
+
+  it("opens the book at the page that covers the question", () => {
+    const markup = renderWithBookLink({
+      url: "/api/materials/guidance-note-3#page-68",
+      label: "Guidance Note 3, section 2.6.7, page 68"
+    });
+
+    expect(markup).toContain('href="/api/materials/guidance-note-3#page-68"');
+    expect(markup).toContain('aria-label="Read about question 15 in Guidance Note 3, section 2.6.7, page 68"');
+    expect(markup).toContain('title="Read in Guidance Note 3, section 2.6.7, page 68"');
+    expect(markup).toContain('target="_blank"');
+  });
+});

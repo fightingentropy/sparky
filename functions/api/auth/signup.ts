@@ -1,5 +1,6 @@
 import { hashPassword, createJWT } from "../_lib/crypto";
 import { json, readJsonBody, isValidEmail, isValidPassword, type Env } from "../_lib/auth";
+import { materialsForEmail } from "../_lib/materials";
 import { rateLimit, clientIp, maybeCleanupRateLimits } from "../_lib/rateLimit";
 
 const TOKEN_TTL_SECONDS = 7 * 24 * 3600;
@@ -45,5 +46,5 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
     { sub: id, email, exp: Math.floor(now / 1000) + TOKEN_TTL_SECONDS },
     env.JWT_SECRET
   );
-  return json({ token, user: { id, email, nickname: null, avatar: null } }, 201);
+  return json({ token, user: { id, email, nickname: null, avatar: null, materials: materialsForEmail(email) } }, 201);
 };

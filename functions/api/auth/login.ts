@@ -1,5 +1,6 @@
 import { verifyPassword, createJWT } from "../_lib/crypto";
 import { json, readJsonBody, type Env } from "../_lib/auth";
+import { materialsForEmail } from "../_lib/materials";
 import { rateLimit, clientIp, maybeCleanupRateLimits } from "../_lib/rateLimit";
 
 type UserRow = { id: string; email: string; password_hash: string; nickname: string | null; avatar: string | null };
@@ -50,5 +51,6 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
     { sub: row.id, email: row.email, exp: Math.floor(now / 1000) + TOKEN_TTL_SECONDS },
     env.JWT_SECRET
   );
-  return json({ token, user: { id: row.id, email: row.email, nickname: row.nickname ?? null, avatar: row.avatar ?? null } });
+  const materials = materialsForEmail(row.email);
+  return json({ token, user: { id: row.id, email: row.email, nickname: row.nickname ?? null, avatar: row.avatar ?? null, materials } });
 };

@@ -1,10 +1,73 @@
 import Foundation
 
+/// A private study material from the admin's library (the Learn tab's Materials shelf and
+/// the book link on exam questions). The file is not in the app: the account service serves
+/// it at `url`, to the admin account only.
+struct LibraryMaterial: Codable, Equatable, Identifiable, Sendable {
+    struct Cover: Codable, Equatable, Sendable {
+        let background: String
+        let band: String
+    }
+
+    let id: String
+    /// Shelf heading the material sits under, e.g. "Books".
+    let group: String?
+    let title: String
+    /// Series line above the title, e.g. "Guidance Note 3".
+    let series: String?
+    let publisher: String?
+    let edition: String?
+    /// A path on the account service, e.g. "/api/materials/guidance-note-3".
+    let url: String
+    let cover: Cover?
+
+    /// Where the material is read, optionally at one of its pages. Only a path under
+    /// the account service's /api/materials/ is accepted, so the sign-in token that
+    /// opens it can never be sent anywhere else.
+    func readingURL(page: String? = nil, baseURL: URL = AuthAPIClient.productionBaseURL) -> URL? {
+        guard url.range(of: "^/api/materials/[a-z0-9][a-z0-9-]*$", options: .regularExpression) != nil,
+              let resolved = URL(string: url, relativeTo: baseURL)?.absoluteURL,
+              resolved.scheme == "https", resolved.host == baseURL.host,
+              var components = URLComponents(url: resolved, resolvingAgainstBaseURL: false)
+        else { return nil }
+        if let page {
+            guard page.range(of: "^[0-9]{1,3}$", options: .regularExpression) != nil else { return nil }
+            components.fragment = "page-\(page)"
+        }
+        return components.url
+    }
+
+    var shelfTitle: String {
+        let trimmed = group?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? "Books" : trimmed
+    }
+
+    /// The row's main line: the series when there is one, otherwise the title.
+    var headline: String { series ?? title }
+    var subheadline: String? { series == nil ? nil : title }
+    var spokenName: String { series.map { "\($0): \(title)" } ?? title }
+}
+
+#if DEBUG
+extension LibraryMaterial {
+    /// Simulator checks: a shelf passed as JSON in `SPARKY_PREVIEW_MATERIALS` is shown
+    /// on the Learn tab without signing in.
+    static let previewShelf: [LibraryMaterial]? = ProcessInfo.processInfo.environment["SPARKY_PREVIEW_MATERIALS"]
+        .flatMap { try? JSONDecoder().decode([LibraryMaterial].self, from: Data($0.utf8)) }
+}
+#endif
+
 struct SparkyUser: Codable, Equatable, Identifiable, Sendable {
     let id: String
     let email: String
     let nickname: String?
     let avatar: String?
+    /// Private library shelf. Empty unless the account has library access.
+    var materials: [LibraryMaterial] = []
+
+    private enum CodingKeys: String, CodingKey {
+        case id, email, nickname, avatar, materials
+    }
 
     var displayName: String {
         let trimmedNickname = nickname?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -13,6 +76,20 @@ struct SparkyUser: Codable, Equatable, Identifiable, Sendable {
 
     var avatarPayload: AvatarPayload? {
         try? AvatarDataURL.decode(avatar)
+    }
+}
+
+extension SparkyUser {
+    // In an extension so the memberwise initialiser stays. The shelf is optional and
+    // decoded leniently: an older API, or an entry this build can't read, must never
+    // stop someone signing in.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        email = try container.decode(String.self, forKey: .email)
+        nickname = try container.decodeIfPresent(String.self, forKey: .nickname)
+        avatar = try container.decodeIfPresent(String.self, forKey: .avatar)
+        materials = (try? container.decodeIfPresent([LibraryMaterial].self, forKey: .materials)) ?? []
     }
 }
 
