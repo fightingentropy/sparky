@@ -84,6 +84,15 @@ function isColorTheme(value: unknown): value is ColorTheme {
 const DEFAULT_PAGE: NavigationPageId = "exams";
 // Learn topics shown at most in one palette search, so notes and tools still fit.
 const MAX_PALETTE_TOPICS = 4;
+// Section heading each palette result sits under, keyed by its tag.
+const PALETTE_GROUP_LABELS: Record<string, string> = {
+  Page: "Pages",
+  Action: "Actions",
+  Topic: "Learn",
+  Tool: "Tools",
+  Sheet: "Notes",
+  Note: "Notes"
+};
 
 const PAGE_NAV_ITEMS: { id: PageId; label: string }[] = [
   ...NAVIGATION_ITEMS,
@@ -675,18 +684,18 @@ export default function App() {
         action: () => navigateTo("interactive")
       },
       {
-        title: "Help",
-        subtitle: "Show shortcuts.",
-        tag: "Action",
-        keywords: "help keyboard shortcuts",
-        action: () => setHelpOpen(true)
-      },
-      {
         title: "Profile & settings",
         subtitle: "Your account, appearance, and study preferences.",
         tag: "Page",
         keywords: "settings profile account avatar photo nickname display name preferences reduce motion log out",
         action: () => navigateTo("settings")
+      },
+      {
+        title: "Help",
+        subtitle: "Show shortcuts.",
+        tag: "Action",
+        keywords: "help keyboard shortcuts",
+        action: () => setHelpOpen(true)
       },
       ...LEARN_ROADMAP.stages.flatMap((stage, stageIndex) =>
         stage.topics.map((topic) => ({
@@ -716,7 +725,8 @@ export default function App() {
         },
         ...section.items.map((item) => ({
           title: item.split(":")[0],
-          subtitle: item,
+          // The row already shows the title, so the detail is what follows it.
+          subtitle: item.includes(":") ? item.slice(item.indexOf(":") + 1).trim() : section.title,
           tag: "Note",
           keywords: `${section.title} ${item}`,
           action: () => navigateTo("cheatsheet", section.id)
@@ -728,7 +738,13 @@ export default function App() {
   const paletteItems = useMemo(
     () =>
       paletteBaseItems
-        .filter((item) => matchesQuery(`${item.title} ${item.subtitle} ${item.keywords}`, paletteQuery))
+        .filter((item) =>
+          // Before anything is typed the palette is a short jump list; topics,
+          // tools and notes only appear as search results.
+          getTerms(paletteQuery).length
+            ? matchesQuery(`${item.title} ${item.subtitle} ${item.keywords}`, paletteQuery)
+            : item.tag === "Page" || item.tag === "Action"
+        )
         .filter(
           (item, index, matches) =>
             item.tag !== "Topic" ||
@@ -775,6 +791,7 @@ export default function App() {
   useEffect(() => {
     if (!paletteOpen) return;
     setActivePaletteIndex(0);
+    document.getElementById("palette-results")?.scrollTo(0, 0);
     window.setTimeout(() => {
       paletteInputRef.current?.focus();
     }, 0);
@@ -878,14 +895,14 @@ export default function App() {
   function handlePaletteKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (!paletteItems.length) return;
 
-    if (event.key === "ArrowDown") {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      setActivePaletteIndex((current) => (current + 1) % paletteItems.length);
-    }
-
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setActivePaletteIndex((current) => (current - 1 + paletteItems.length) % paletteItems.length);
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      const next = (activePaletteIndex + step + paletteItems.length) % paletteItems.length;
+      setActivePaletteIndex(next);
+      // Keep the row in view; the first row also brings its group heading back.
+      if (next === 0) document.getElementById("palette-results")?.scrollTo(0, 0);
+      else document.getElementById(`palette-option-${next}`)?.scrollIntoView({ block: "nearest" });
     }
 
     if (event.key === "Enter") {
@@ -1720,7 +1737,7 @@ export default function App() {
       </main>
 
       {paletteOpen ? (
-        <div className="modal-backdrop" onClick={() => setPaletteOpen(false)}>
+        <div className="modal-backdrop palette-backdrop" onClick={() => setPaletteOpen(false)}>
           <div
             ref={paletteTrapRef}
             className="modal-shell palette-shell"
@@ -1730,53 +1747,95 @@ export default function App() {
             tabIndex={-1}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="modal-header">
-              <div>
-                <h2>Command palette</h2>
-                <p className="page-copy">Search pages, topics, tools and notes.</p>
-              </div>
-              <button className="ghost-button" type="button" onClick={() => setPaletteOpen(false)}>
-                Close
-              </button>
-            </div>
-
-            <label className="palette-search" htmlFor="palette-input">
-              <span className="sr-only">Search command palette</span>
+            <div className="palette-search">
+              <svg className="palette-search-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+                <circle cx="9" cy="9" r="5.75" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                <path d="m13.5 13.5 3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              </svg>
               <input
                 ref={paletteInputRef}
                 id="palette-input"
-                type="search"
-                placeholder="Go to topics, tools and notes"
+                type="text"
+                role="combobox"
+                aria-label="Search pages, topics, tools and notes"
+                aria-expanded="true"
+                aria-controls="palette-results"
+                aria-autocomplete="list"
+                aria-activedescendant={paletteItems.length ? `palette-option-${activePaletteIndex}` : undefined}
+                placeholder="Search pages, topics, tools and notes"
                 autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                enterKeyHint="go"
                 value={paletteQuery}
                 onChange={(e) => setPaletteQuery(e.target.value)}
                 onKeyDown={handlePaletteKeyDown}
               />
-            </label>
+              <button
+                className="palette-close"
+                type="button"
+                aria-label="Close command palette"
+                onClick={() => setPaletteOpen(false)}
+              >
+                <kbd aria-hidden="true">esc</kbd>
+                <span aria-hidden="true">Close</span>
+              </button>
+            </div>
 
-            <div className="palette-results">
+            <div className="palette-results" id="palette-results" role="listbox" aria-label="Results">
               {paletteItems.length ? (
-                paletteItems.map((item, index) => (
-                  <button
-                    key={`${item.tag}-${item.title}-${index}`}
-                    type="button"
-                    className={`palette-result ${activePaletteIndex === index ? "is-active" : ""}`}
-                    onMouseEnter={() => setActivePaletteIndex(index)}
-                    onClick={() => {
-                      setPaletteOpen(false);
-                      item.action();
-                    }}
-                  >
-                    <span className="search-result-title-row">
+                paletteItems.flatMap((item, index) => {
+                  const group = PALETTE_GROUP_LABELS[item.tag] ?? item.tag;
+                  const previous = paletteItems[index - 1];
+                  const startsGroup = !previous || (PALETTE_GROUP_LABELS[previous.tag] ?? previous.tag) !== group;
+                  const row = (
+                    <button
+                      key={`${item.tag}-${item.title}-${index}`}
+                      id={`palette-option-${index}`}
+                      type="button"
+                      role="option"
+                      aria-selected={activePaletteIndex === index}
+                      tabIndex={-1}
+                      className={`palette-result ${activePaletteIndex === index ? "is-active" : ""}`}
+                      // Move, not enter: rows sliding under a still pointer while
+                      // arrowing through the list must not steal the selection.
+                      onMouseMove={() => setActivePaletteIndex(index)}
+                      onClick={() => {
+                        setPaletteOpen(false);
+                        item.action();
+                      }}
+                    >
                       <span className="palette-result-title">{item.title}</span>
-                      <span className="search-result-tag">{item.tag}</span>
-                    </span>
-                    <span className="palette-result-subtitle">{item.subtitle}</span>
-                  </button>
-                ))
+                      <span className="palette-result-subtitle">{item.subtitle}</span>
+                      <span className="palette-result-enter" aria-hidden="true">
+                        ↵
+                      </span>
+                    </button>
+                  );
+                  return startsGroup
+                    ? [
+                        <div key={`group-${group}`} className="palette-group" role="presentation">
+                          {group}
+                        </div>,
+                        row
+                      ]
+                    : [row];
+                })
               ) : (
-                <div className="empty-state">No matches.</div>
+                <div className="palette-empty">No results for “{paletteQuery.trim()}”</div>
               )}
+            </div>
+
+            <div className="palette-footer" aria-hidden="true">
+              <span>
+                <kbd>↑</kbd>
+                <kbd>↓</kbd>
+                Navigate
+              </span>
+              <span>
+                <kbd>↵</kbd>
+                Open
+              </span>
             </div>
           </div>
         </div>

@@ -646,8 +646,7 @@ kbd {
   margin-top: 16px;
 }
 
-.field,
-.palette-search {
+.field {
   display: grid;
   gap: 6px;
 }
@@ -702,7 +701,6 @@ select:focus {
 .ghost-button:focus-visible,
 .segment:focus-visible,
 .switch-chip:focus-visible,
-.palette-result:focus-visible,
 .icon-button:focus-visible {
   outline: none;
   border-color: var(--accent);
@@ -1255,48 +1253,26 @@ input:disabled {
   box-shadow: var(--shadow-pop);
 }
 
-.palette-search {
-  margin-top: 14px;
-}
-
-.palette-search input {
-  min-height: 44px;
-}
-
 .result-list,
-.palette-results,
 .help-grid {
   display: grid;
   gap: 8px;
 }
 
 .search-result,
-.palette-result,
 .help-row {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface-alt);
 }
 
-.search-result,
-.palette-result {
+.search-result {
   display: grid;
   gap: 4px;
   padding: 12px 14px;
   color: inherit;
   text-align: left;
   transition: background-color 180ms var(--ease), border-color 180ms var(--ease), color 180ms var(--ease);
-}
-
-.palette-result:hover {
-  background: var(--surface-soft);
-  border-color: var(--border-strong);
-}
-
-.palette-result.is-active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  box-shadow: none;
 }
 
 .search-result-title-row {
@@ -1306,8 +1282,7 @@ input:disabled {
   align-items: center;
 }
 
-.search-result-title,
-.palette-result-title {
+.search-result-title {
   font-weight: 600;
   font-size: 0.92rem;
 }
@@ -1318,11 +1293,6 @@ input:disabled {
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-}
-
-.palette-result-subtitle {
-  color: var(--muted);
-  font-size: 0.84rem;
 }
 
 .help-shell {
@@ -1521,10 +1491,6 @@ input:disabled {
     width: 100%;
     max-height: calc(100vh - 20px);
     padding: 16px;
-  }
-
-  .palette-search {
-    margin-top: 10px;
   }
 
   .ghost-button,
@@ -2603,7 +2569,6 @@ kbd {
 .mini-metrics > div,
 .reference-table-scroll,
 .search-result,
-.palette-result,
 .help-row,
 .ix-tabs,
 .ix-3d-wrap,
@@ -2620,7 +2585,6 @@ kbd {
 }
 
 .exam-question:hover,
-.palette-result:hover,
 .ix-palette-item:hover {
   border-color: var(--border-strong);
 }
@@ -2650,7 +2614,6 @@ kbd {
 .exam-option,
 .exam-scoring-list li,
 .breakdown-item,
-.palette-result,
 .search-result,
 .help-row,
 .ix-palette-item,
@@ -2746,7 +2709,6 @@ select:focus,
 .switch-chip.is-active,
 .segment.active,
 .exam-review-filter.is-active,
-.palette-result.is-active,
 .ix-tab.is-active,
 .ix-palette-item.is-active,
 .exam-scoring-list li.is-active,
@@ -2756,7 +2718,6 @@ select:focus,
   color: var(--on-accent);
 }
 
-.palette-result.is-active .palette-result-subtitle,
 .ix-palette-item.is-active .ix-palette-icon,
 .ix-palette-item.is-active .ix-palette-label,
 .exam-option.is-selected:not(.is-answer):not(.is-wrong) .exam-option-letter {
@@ -3564,82 +3525,242 @@ label.settings-label {
 }
 
 /* ── Command palette ───────────────────────────────────────────────────────
-   Keep the search and command list visually separated, with enough vertical
-   rhythm to scan comfortably. The results own their scrolling so the header
-   and search field stay composed rather than becoming one dense stack. */
-.palette-shell {
-  width: min(760px, 100%);
-  padding: 28px;
+   A search field, a grouped list of one-line results, and a row of key hints.
+   Anchored near the top so the sheet grows downward as results change rather
+   than re-centring on every keystroke. Everything palette-specific lives in
+   this block. */
+.palette-backdrop {
+  --palette-top: clamp(16px, 12vh, 120px);
+  place-items: start center;
+  padding: var(--palette-top) 16px 16px;
+}
+
+.modal-shell.palette-shell {
+  display: flex;
+  flex-direction: column;
+  width: min(620px, 100%);
+  max-height: min(520px, calc(100dvh - var(--palette-top) - 16px));
+  padding: 0;
   overflow: hidden;
+  border-color: var(--border);
+  color: var(--text);
+  animation: palette-in 140ms var(--ease);
 }
 
-.palette-shell .modal-header {
-  align-items: flex-start;
+@keyframes palette-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
 }
 
-.palette-shell .palette-search {
-  margin-top: 22px;
+.palette-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px 0 18px;
+  border-bottom: 1px solid var(--line);
 }
 
-.palette-shell .palette-search input {
-  min-height: 50px;
-  padding-inline: 16px;
+.palette-search-icon {
+  flex: none;
+  color: var(--muted);
+}
+
+/* The field is the sheet's own top edge, so it carries no box of its own. */
+#palette-input,
+#palette-input:hover,
+#palette-input:focus {
+  flex: 1;
+  min-width: 0;
+  min-height: 54px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-strong);
+  font-size: 1rem;
+}
+
+.palette-close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+
+.palette-close span {
+  display: none;
+}
+
+.palette-close:hover kbd {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.palette-shell kbd {
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-alt);
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1;
 }
 
 .palette-results {
-  gap: 10px;
-  max-height: min(56vh, 600px);
-  margin-top: 16px;
-  padding: 2px 6px 10px 2px;
+  flex: 1;
+  min-height: 0;
+  padding: 6px 8px 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
 }
 
-.palette-result {
-  gap: 5px;
-  min-height: 68px;
-  padding: 13px 16px;
-  border-radius: var(--radius-md);
-  line-height: 1.35;
+.palette-group {
+  padding: 10px 10px 6px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
+.palette-result {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  line-height: 1.3;
+  text-align: left;
+  scroll-margin-block: 6px;
+}
+
+.palette-result.is-active {
+  background: var(--surface-alt);
+  color: var(--text-strong);
+}
+
+.palette-result-title,
+.palette-result-subtitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Capped so a sentence-long note title still leaves its detail readable. */
 .palette-result-title {
-  font-size: 0.94rem;
+  flex: 0 1 auto;
+  max-width: 72%;
+  font-size: 0.92rem;
+  font-weight: 500;
 }
 
 .palette-result-subtitle {
+  flex: 1 1 0;
+  color: var(--muted);
   font-size: 0.84rem;
-  line-height: 1.4;
 }
 
+.palette-result-enter {
+  flex: none;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  visibility: hidden;
+}
+
+.palette-result.is-active .palette-result-enter {
+  visibility: visible;
+}
+
+.palette-empty {
+  padding: 36px 16px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.palette-footer {
+  display: flex;
+  flex: none;
+  gap: 18px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.palette-footer span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* No keyboard to hint at on touch or narrow screens: the hints go and the
+   close control reads as a word. */
+@media (max-width: 720px), (hover: none) {
+  .palette-close {
+    min-height: 44px;
+    padding: 0 6px;
+  }
+
+  .palette-close kbd,
+  .palette-result-enter,
+  .palette-footer {
+    display: none;
+  }
+
+  .palette-close span {
+    display: inline;
+  }
+}
+
+/* Narrow screens: full-width sheet, each result's detail under its title. */
 @media (max-width: 720px) {
-  .palette-shell {
-    padding: 20px;
+  .palette-backdrop {
+    --palette-top: max(12px, env(safe-area-inset-top));
+    padding-inline: 12px;
   }
 
-  .palette-shell .modal-header {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 12px;
-    align-items: start;
-  }
-
-  .palette-shell .palette-search {
-    margin-top: 16px;
-  }
-
-  .palette-results {
-    gap: 8px;
-    max-height: calc(100dvh - 250px);
-    margin-top: 12px;
-    padding-right: 3px;
+  .modal-shell.palette-shell {
+    width: 100%;
+    max-height: min(560px, calc(100dvh - var(--palette-top) - 12px));
+    padding: 0;
   }
 
   .palette-result {
-    min-height: 62px;
-    padding: 12px 14px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+
+  .palette-result-title {
+    max-width: none;
+  }
+
+  .palette-result-subtitle {
+    flex: none;
   }
 }
 
@@ -5827,7 +5948,6 @@ body[data-page="exams"] .exam-actions-menu {
 .mini-metrics > div,
 .reference-table-scroll,
 .search-result,
-.palette-result,
 .help-row,
 .ix-tabs,
 .ix-3d-wrap,
@@ -5845,7 +5965,6 @@ body[data-page="exams"] .exam-actions-menu {
 .reference-table th,
 .reference-table td,
 .search-result,
-.palette-result,
 .help-row,
 .ix-palette-item,
 .ix-readout > div,
@@ -6483,7 +6602,6 @@ body[data-page="exams"] .exam-view-switch button.is-active { background: var(--s
 body[data-page="exams"] .exam-flag-btn.is-active { border-color: var(--warning-text); background: var(--warning-soft); color: var(--warning-text); }
 
 /* Selected list rows: raised fill, ink text — no coloured outline. */
-.palette-result.is-active,
 .ix-palette-item.is-active,
 .exam-scoring-list li.is-active {
   border-color: var(--text-strong);
@@ -6491,7 +6609,6 @@ body[data-page="exams"] .exam-flag-btn.is-active { border-color: var(--warning-t
   color: var(--text-strong);
   box-shadow: none;
 }
-.palette-result.is-active .palette-result-subtitle,
 .ix-palette-item.is-active .ix-palette-icon,
 .ix-palette-item.is-active .ix-palette-label { color: var(--text-strong); }
 
@@ -6539,8 +6656,7 @@ body[data-page="exams"] .exam-option-control:focus-visible,
 body[data-page="exams"] .exam-option-explanation-toggle:focus-visible { outline-color: var(--text-strong); }
 .ghost-button:focus-visible,
 .segment:focus-visible,
-.switch-chip:focus-visible,
-.palette-result:focus-visible { border-color: var(--text-strong); box-shadow: 0 0 0 3px var(--accent-focus); }
+.switch-chip:focus-visible { border-color: var(--text-strong); box-shadow: 0 0 0 3px var(--accent-focus); }
 
 /* Cards: flat card fill, no border, no shadow, 16px radius. A transparent
    border keeps layout and lets state colours (correct / wrong) show. */
@@ -6582,7 +6698,6 @@ html[data-theme="light"] .auth-modal { box-shadow: none; }
 .mini-metrics > div,
 .containment-card,
 .search-result,
-.palette-result,
 .help-row,
 .formula-content,
 .reference-table-scroll,
