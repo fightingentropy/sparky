@@ -121,7 +121,29 @@
   font-weight: 500;
   text-transform: uppercase;
 }
-.pv .pv-kicker button { font: .8125rem var(--font-mono); color: var(--muted); min-height: 36px; }
+.pv-kicker > span { flex: 1; }
+.pv .pv-kicker button { flex: none; font: .8125rem var(--font-mono); color: var(--muted); min-height: 40px; }
+.pv .pv-kicker .pv-previous {
+  gap: 2px;
+  padding-inline: 2px 7px;
+  font: 500 .8125rem var(--font-ui);
+  color: var(--muted-strong);
+}
+.pv .pv-previous svg, .pv-replay svg, .pv-chapter svg { width: 16px; height: 16px; }
+.pv-replay {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--surface-alt);
+  border-radius: var(--radius-md);
+  padding-left: 12px;
+  margin: 4px 0 12px;
+  color: var(--muted-strong);
+  font-size: .8125rem;
+}
+.pv .pv-replay button { font-size: .8125rem; border: none; min-height: 40px; gap: 3px; padding: 5px 8px; }
+.pv-replay svg, .pv-chapter svg { transform: rotate(180deg); }
 .pv h2 { font: 700 1.5rem/1.2 var(--font-heading); letter-spacing: -.03em; margin: 8px 0; color: var(--text-strong); }
 .pv p { color: var(--muted-strong); line-height: 1.5; margin: 0 0 16px; }
 .pv .pv-primary, .pv .pv-full { width: 100%; min-height: 46px; }
@@ -169,7 +191,7 @@
 }
 .pv-row button { min-height: 46px; padding: 8px; }
 .pv-current { font: .75rem var(--font-mono); color: var(--muted-strong); }
-.pv :is(.pv-kicker button, output, .pv-current, .pv-chapter small, .pv-chapter dd, input) { font-variant-numeric: tabular-nums; }
+.pv :is(.pv-kicker button, output, .pv-current, .pv-chapter small, input) { font-variant-numeric: tabular-nums; }
 
 /* Job log and options */
 .pv-sheet {
@@ -193,10 +215,20 @@
 .pv-chapter { border-top: 1px solid var(--line); }
 .pv-chapter summary { padding: 13px 0; font-weight: 600; cursor: pointer; }
 .pv-chapter summary small { float: right; font: .8125rem var(--font-mono); color: var(--muted); }
-.pv-chapter dl { font-size: .875rem; color: var(--muted-strong); margin-bottom: 13px; }
-.pv-chapter dl div { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; }
-.pv-chapter dd { text-align: right; color: var(--text-strong); max-width: 54%; }
-.pv-chapter dd small { display: block; font: .8125rem var(--font-mono); color: var(--success-text); }
+.pv-chapter ol { list-style: none; padding: 0; margin: 0 0 12px; }
+.pv .pv-chapter button {
+  width: 100%;
+  padding: 8px 4px;
+  border: none;
+  text-align: left;
+  color: var(--muted-strong);
+  font: 400 .875rem/1.4 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.pv-chapter button[aria-current] { background: var(--surface-alt); }
+.pv-chapter button span:last-of-type { text-align: right; margin-left: auto; color: var(--text-strong); max-width: 54%; }
+.pv-chapter button small { display: block; font: .8125rem var(--font-mono); color: var(--success-text); }
+.pv-chapter svg { color: var(--muted); }
 .pv-points { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin: 14px 0; }
 .pv .pv-points button { font-size: .8125rem; padding: 6px; }
 @media (hover: hover) {
@@ -241,7 +273,9 @@ html.reduce-motion .pv button:active:not(:disabled) { transform: none; }
   .pv .pv-views button { font-size: .75rem; padding: 5px 10px; }
   .pv-caption { display: none; }
   .pv-dock { padding: 6px 16px 10px; max-height: 49dvh; }
-  .pv .pv-kicker button { min-height: 29px; }
+  .pv .pv-kicker button { min-height: 36px; }
+  .pv-kicker { gap: 4px; }
+  .pv-replay { margin: 0 0 6px; }
   .pv h2 { font-size: 1.25rem; font-weight: 600; letter-spacing: -.02em; margin: 2px 0 5px; }
   .pv p { font-size: .875rem; line-height: 1.4; margin-bottom: 10px; }
   .pv .pv-meter { gap: 6px; }

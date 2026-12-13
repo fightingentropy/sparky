@@ -14,7 +14,9 @@ The iOS app includes:
 
 ## 3D testing practice
 
-Open **Learn → Practice → 3D test board** on iOS or web. The web route is [/practice](http://localhost:4173/practice). The other interactive trainers remain web-only.
+Open **Practice** in the web navigation or **Learn → Practice → 3D test board** on iOS. The web route is [/practice](http://localhost:4173/practice). The other interactive trainers remain web-only.
+
+Choose **Previous** to repeat the last step, or select any completed check in the **Job log**. Replays leave your original results intact. Choose **Resume** to return to your saved step, or work through the checks until you catch up.
 
 The exercise covers a new two-outlet ring final on an existing single-phase TN-C-S training rig. Use the guided session or choose a hidden defect. Drag the probes, tap test points, fit links between the ring ends and operate the tester. The **Points** menu and the controls below the board provide alternatives to dragging. Use **Job log** to review the readings, fill in the calculated results and check your progress. Each client stores its own session locally.
 

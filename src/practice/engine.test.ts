@@ -263,3 +263,97 @@ describe("initial verification exercise", () => {
     }
   });
 });
+
+describe("revisiting completed checks", () => {
+  it("replays tagging and lock-off, then rejoins the indicator check with the original probe in place", () => {
+    const prove = atRange("Indicator");
+    const original = apply(prove, { type: "place", point: "P1", lead: "red" });
+    const tag = apply(original, { type: "revisit", index: original.index - 1 });
+    expect(boardAt(tag.index)).toMatchObject({ main: false, locked: true, tagged: false });
+    expect(connected(tag)).toBe(false);
+    const lock = apply(tag, { type: "revisit", index: tag.index - 1 });
+    expect(boardAt(lock.index)).toMatchObject({ main: false, locked: false, tagged: false });
+    const relocked = apply(lock, { type: "operate", id: "lock" });
+    expect(relocked).toEqual(tag);
+    expect(apply(relocked, { type: "operate", id: "confirm" })).toEqual(original);
+  });
+
+  it("allows navigation throughout the completed log without skipping unfinished checks", () => {
+    const original = atRange("500 V");
+    for (const index of [-1, 0.5, NaN, Infinity, original.index, original.index + 1, steps.length]) {
+      const attempt = apply(original, { type: "revisit", index });
+      expect(attempt.index).toBe(original.index);
+      expect(attempt.resume).toBeFalsy();
+    }
+    const replay = apply(original, { type: "revisit", index: 0 });
+    expect(replay.index).toBe(0);
+    const last = apply(replay, { type: "revisit", index: original.index - 1 });
+    expect(last.index).toBe(original.index - 1);
+    expect(schedule(last.resume ?? last)).toEqual(schedule(original));
+    expect(apply(last, { type: "revisit", index: original.index }).index).toBe(last.index);
+    expect(apply(last, { type: "resume" })).toEqual(original);
+  });
+
+  it("rebuilds the earlier board and retains one return point through repeated steps back", () => {
+    const insulation: Session = { ...atRange("500 V"), fault: "insulation" };
+    const original = run(connect(insulation, "500 V", ["RL", "RN"]), { type: "test" }, { type: "report" });
+    expect(original.errors).toBe(1);
+    const index = steps.findIndex((step, i) => step.kind === "link" && boardAt(i).halfLink);
+    const links = apply(original, { type: "revisit", index });
+    expect(links.resume).toBeTruthy();
+    expect(links).toMatchObject({ index, mode: "Ω", fault: "insulation", errors: 1, result: "", message: "", pending: null });
+    expect(connected(links)).toBe(false);
+    expect(boardAt(links.index)).toMatchObject({ split: true, halfLink: true, link: "ln", bypass: false });
+    expect(available(links)).not.toContain("N2");
+    const pending = apply(links, { type: "link", point: "L2" });
+    expect(pending.pending).toBe("L2");
+    const earlier = apply(pending, { type: "revisit", index: atRange("Indicator").index });
+    expect(earlier).toMatchObject({ pending: null, mode: "OFF" });
+    expect(available(earlier)).toContain("P1");
+    const resumed = apply(earlier, { type: "resume" });
+    expect(resumed).toEqual(original);
+  });
+
+  it("saves both positions and parks both sets of probes on reload", () => {
+    const original = apply(connect(atRange("LOOP"), "LOOP", ["L", "E"]), { type: "test" });
+    const index = atRange("Ω").index;
+    const previous = apply(original, { type: "revisit", index });
+    const replay = apply(connect(previous, "Ω", ["MET", "bond"]), { type: "test" });
+    expect(display(replay)).toBe("0.03 Ω");
+    expect(apply(replay, { type: "revisit", index })).toEqual(replay);
+    const restored = restore(save(replay));
+    expect(restored.resume).toBeTruthy();
+    expect(restored).toMatchObject({ index, mode: "Ω", result: "" });
+    expect(connected(restored)).toBe(false);
+    expect(apply(restored, { type: "resume" })).toEqual(restore(save(original)));
+  });
+
+  it("keeps a replayed trip open until recorded and automatically returns to the completed job", () => {
+    const finished = complete(start());
+    const index = atRange("RCD").index;
+    const live = apply(finished, { type: "revisit", index });
+    const timed = apply(connect(live, "RCD", ["RL", "RE"]), { type: "test" });
+    const restored = restore(save(timed));
+    expect(tripped(restored)).toBe(true);
+    for (const command of [{ type: "resume" }, { type: "revisit", index: 0 }] as const) {
+      const attempt = apply(restored, command);
+      expect(attempt.index).toBe(index);
+      expect(tripped(attempt)).toBe(true);
+    }
+    const recorded = apply(restored, { type: "record" });
+    expect(recorded.resume).toBeTruthy();
+    expect(boardAt(recorded.index).rcbo).toBe(false);
+    expect(complete(recorded)).toEqual(finished);
+  });
+
+  it("preserves the supervisor's repair when returning from an earlier isolation check", () => {
+    const original: Session = { ...atRange("Ω"), fault: "cpc", repaired: true, errors: 2 };
+    const earlier = apply(original, { type: "revisit", index: atRange("Indicator").index });
+    expect(earlier).toMatchObject({ fault: "cpc", repaired: false });
+    const restored = restore(save(earlier));
+    expect(apply(restored, { type: "resume" })).toEqual(original);
+    const check = complete(restored, mftStart);
+    const resumed = run(check, { type: "mode", mode: "Ω" }, { type: "short" }, { type: "null" });
+    expect(resumed).toEqual(original);
+  });
+});

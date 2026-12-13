@@ -12,7 +12,7 @@ import {
   type Terminal
 } from "./lesson";
 
-export type Session = {
+type Checkpoint = {
   index: number;
   fault: Fault | null;
   repaired: boolean;
@@ -26,7 +26,12 @@ export type Session = {
   result: string;
   message: string;
 };
+// Replaying a check never replaces the learner's original work. There is only
+// one return point, even when several earlier steps are opened in succession.
+export type Session = Checkpoint & { resume?: Checkpoint };
 export type Command =
+  | { type: "revisit"; index: number }
+  | { type: "resume" }
   | { type: "place"; lead: Lead; point: Terminal | null }
   | { type: "select"; lead: Lead }
   | { type: "link"; point: Terminal; from?: Terminal }
@@ -48,35 +53,46 @@ export const start = (fault: Fault | null = null): Session => ({
   message: ""
 });
 export const saveKey = "sparky-practice-ring-v1";
-export function save(s: Session) {
+function checkpoint(s: Checkpoint) {
   const { index, fault, repaired, errors, mode } = s;
-  return JSON.stringify({ index, fault, repaired, errors, mode, pendingTrip: tripped(s) });
+  return { index, fault, repaired, errors, mode, pendingTrip: tripped(s) };
+}
+export function save(s: Session) {
+  return JSON.stringify({ ...checkpoint(s), resume: s.resume && checkpoint(s.resume) });
+}
+function restoreCheckpoint(saved: ReturnType<typeof checkpoint>): Checkpoint | null {
+  const { index, fault, repaired, errors, mode, pendingTrip } = saved;
+  if (
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index > steps.length ||
+    ![null, "cpc", "insulation"].includes(fault) ||
+    typeof repaired !== "boolean" ||
+    !Number.isSafeInteger(errors) ||
+    errors < 0 ||
+    !modes.includes(mode)
+  )
+    return null;
+  if (repaired && (!fault || index < mftStart)) return null;
+  if (fault && !repaired && steps.slice(0, index).some((s) => s.kind === "read" && s.fault === fault)) return null;
+  const session = { ...start(fault), index, repaired, errors, mode };
+  if (pendingTrip === true) {
+    const step = steps[index];
+    if (step?.kind !== "read" || step.range !== "RCD" || mode !== "RCD") return null;
+    const [red, black] = step.pair;
+    return { ...session, red, black, result: measure(session, step.pair) };
+  }
+  return session;
 }
 export function restore(raw: string | null): Session {
   if (!raw) return start();
   try {
-    const { index, fault, repaired, errors, mode, pendingTrip } = JSON.parse(raw);
-    if (
-      !Number.isInteger(index) ||
-      index < 0 ||
-      index > steps.length ||
-      ![null, "cpc", "insulation"].includes(fault) ||
-      typeof repaired !== "boolean" ||
-      !Number.isSafeInteger(errors) ||
-      errors < 0 ||
-      !modes.includes(mode)
-    )
-      return start();
-    if (repaired && (!fault || index < mftStart)) return start();
-    if (fault && !repaired && steps.slice(0, index).some((s) => s.kind === "read" && s.fault === fault)) return start();
-    const session = { ...start(fault), index, repaired, errors, mode };
-    if (pendingTrip === true) {
-      const step = steps[index];
-      if (step?.kind !== "read" || step.range !== "RCD" || mode !== "RCD") return start();
-      const [red, black] = step.pair;
-      return { ...session, red, black, result: measure(session, step.pair) };
-    }
-    return session;
+    const saved = JSON.parse(raw);
+    const active = restoreCheckpoint(saved);
+    const resume = saved.resume && restoreCheckpoint(saved.resume);
+    if (!active) return resume || start();
+    if (!resume || resume.index <= active.index || resume.fault !== active.fault || tripped(resume)) return active;
+    return { ...active, resume };
   } catch {
     return start();
   }
@@ -247,13 +263,40 @@ export function expected(s: Session) {
 }
 
 export function apply(s: Session, cmd: Command): Session {
+  const updated = runCommand(s, cmd);
+  // Rejoin after the entire command, including any final meter output.
+  return s.resume && updated.index === s.resume.index ? s.resume : updated;
+}
+
+function runCommand(s: Session, cmd: Command): Session {
+  if (tripped(s) && cmd.type !== "record") return reject(s, "Record the trip time before resetting the RCBO.");
+  if (cmd.type === "resume") return s.resume ?? s;
+  if (cmd.type === "revisit") {
+    const resume = s.resume ?? s;
+    const { index } = cmd;
+    if (!Number.isInteger(index) || index < 0 || index >= resume.index || index === s.index) return s;
+    // The board is derived from completed steps. Recreate the dial at the
+    // start of this check, with probes parked and no retained test output.
+    let mode: Mode = "OFF";
+    for (const step of steps.slice(mftStart, index)) {
+      if (step.kind === "null") mode = "Ω";
+      if (step.kind === "read" && step.range !== "Indicator") mode = step.range;
+    }
+    return {
+      ...start(resume.fault),
+      index,
+      mode,
+      errors: resume.errors,
+      repaired: resume.repaired && index >= mftStart,
+      resume
+    };
+  }
   const step = steps[s.index];
   if (!step) return s;
   const b = boardAt(s.index);
   const indicator = s.index < mftStart;
   const dead = b.locked && !b.main && b.tagged && !b.source && !indicator;
   const clear = { ...s, result: "", message: "" };
-  if (tripped(s) && cmd.type !== "record") return reject(s, "Record the trip time before resetting the RCBO.");
   switch (cmd.type) {
     case "select":
       return { ...s, selected: cmd.lead, message: "" };

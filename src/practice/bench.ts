@@ -457,6 +457,12 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
   return {
     focus,
     update(s: Session, busy: boolean, guided: boolean) {
+      // A second finger can change steps while a probe is still being dragged.
+      if (current?.index !== s.index) {
+        pointers.clear();
+        gesture = undefined;
+        dragTip = undefined;
+      }
       current = s;
       testing = busy;
       hints = guided;

@@ -85,8 +85,9 @@ function SheetView({ title, close, children }: { title: Sheet; close: () => void
   );
 }
 
-function JobLog({ s }: { s: Session }) {
-  const entries = schedule(s);
+function JobLog({ s, busy, revisit }: { s: Session; busy: boolean; revisit: (index: number) => void }) {
+  const saved = s.resume ?? s;
+  const entries = schedule(saved).map((row, index) => ({ ...row, index }));
   return (
     <>
       <p>
@@ -94,10 +95,19 @@ function JobLog({ s }: { s: Session }) {
         <br />
         Practice record only. This cannot certify an installation.
       </p>
-      {s.repaired && (
+      {saved.repaired && (
         <p className="pv-note">
           The supervisor corrected {s.fault === "cpc" ? "an open CPC (OL)" : "low L–E insulation (0.35 MΩ)"}. Only
           accepted retest results appear below.
+        </p>
+      )}
+      {entries.length > 0 && (
+        <p>
+          {busy
+            ? "Wait for the test to finish before replaying a check."
+            : tripped(s)
+              ? "Record the trip time before replaying a check."
+              : "Select a completed check to practise it again. Your place and results are saved."}
         </p>
       )}
       {chapters.map((name, index) => {
@@ -111,18 +121,27 @@ function JobLog({ s }: { s: Session }) {
                 {rows.length} / {total}
               </small>
             </summary>
-            <dl>
-              {rows.map((row, i) => (
-                <div key={i}>
-                  <dt>{row.title}</dt>
-                  <dd>
-                    {row.value}
-                    {row.calculation && <small>{row.calculation}</small>}
-                  </dd>
-                </div>
+            <ol>
+              {rows.map((row) => (
+                <li key={row.index}>
+                  <button
+                    disabled={busy || tripped(s) || row.index === s.index}
+                    aria-current={row.index === s.index ? "step" : undefined}
+                    onClick={() => revisit(row.index)}
+                  >
+                    <span>
+                      {row.index + 1}. {row.title}
+                    </span>
+                    <span>
+                      {row.value}
+                      {row.calculation && <small>{row.calculation}</small>}
+                    </span>
+                    <Icon name="back" />
+                  </button>
+                </li>
               ))}
-              {rows.length === 0 && <dt>No completed checks yet.</dt>}
-            </dl>
+            </ol>
+            {rows.length === 0 && <p>No completed checks yet.</p>}
           </details>
         );
       })}
@@ -260,6 +279,7 @@ export function Practice({ onClose }: { onClose?: () => void }) {
   const auto = indicator || s.mode === "V~";
   const showRecord = step?.kind === "read" && (auto || Boolean(s.result && s.red && s.black));
   const progress = Math.round((s.index / steps.length) * 100);
+  const replayLocked = busy || tripped(s);
   return (
     <section className="pv" aria-label="3D testing practice">
       <header className="pv-bar">
@@ -324,10 +344,31 @@ export function Practice({ onClose }: { onClose?: () => void }) {
         <div className="pv-dock" ref={dock}>
           <div className="pv-kicker">
             <span>{complete ? "Job complete" : chapters[step.chapter]}</span>
+            {s.index > 0 && (
+              <button
+                className="pv-previous"
+                aria-label="Previous step"
+                title={tripped(s) ? "Record the trip time first" : steps[s.index - 1].title}
+                disabled={replayLocked}
+                onClick={() => send({ type: "revisit", index: s.index - 1 })}
+              >
+                <Icon name="back" />
+                Previous
+              </button>
+            )}
             <button onClick={() => open("Job log")} aria-label="View job progress">
               {s.index + (complete ? 0 : 1)} / {steps.length}
             </button>
           </div>
+          {s.resume && (
+            <div className="pv-replay">
+              Replaying
+              <button disabled={replayLocked} onClick={() => send({ type: "resume" })}>
+                {s.resume.index === steps.length ? "Return to results" : "Resume step " + (s.resume.index + 1)}
+                <Icon name="back" />
+              </button>
+            </div>
+          )}
           {complete ? (
             <>
               <h2>Handover complete</h2>
@@ -478,7 +519,7 @@ export function Practice({ onClose }: { onClose?: () => void }) {
                   )}
                 </fieldset>
               )}
-              {s.index === 0 && (
+              {s.index === 0 && !s.resume && (
                 <button className="pv-full" onClick={() => open("New session")}>
                   Try a hidden fault
                 </button>
@@ -496,7 +537,16 @@ export function Practice({ onClose }: { onClose?: () => void }) {
       </div>
       {sheet && (
         <SheetView key={sheet} title={sheet} close={() => open(null)}>
-          {sheet === "Job log" && <JobLog s={s} />}
+          {sheet === "Job log" && (
+            <JobLog
+              s={s}
+              busy={busy}
+              revisit={(index) => {
+                send({ type: "revisit", index });
+                open(null);
+              }}
+            />
+          )}
           {sheet === "Test points" && (
             <>
               <p>Choose a probe, then a terminal. The other probe is selected after each connection.</p>
@@ -536,6 +586,10 @@ export function Practice({ onClose }: { onClose?: () => void }) {
               </button>
               <h3>Using the bench</h3>
               <p>
+                Use Previous or select a completed check in the Job log to replay it. Resume returns you to your
+                saved step. You also rejoin automatically when you catch up.
+              </p>
+              <p>
                 Drag a probe by its handle and release on a terminal. You can also tap Red or Black, then tap the
                 terminal or choose Points. Park both probes to change range.
               </p>
@@ -571,7 +625,7 @@ export function Practice({ onClose }: { onClose?: () => void }) {
           {sheet === "New session" && (
             <>
               <p>
-                {s.index
+                {s.index || s.resume
                   ? "Starting again replaces your current practice record on this device."
                   : "Practise the full job with a sound circuit or investigate a hidden defect."}
               </p>
