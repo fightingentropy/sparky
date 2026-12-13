@@ -10,12 +10,18 @@ permissions:
 
 jobs:
   archive:
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 30
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
+      - name: Verify the App Store SDK
+        run: |
+          xcodebuild -version
+          sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "iOS SDK $sdk"
+          test "${sdk%%.*}" -ge 27
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.3.10
@@ -25,12 +31,12 @@ jobs:
       - run: bun run ios:project
       - name: Archive with stable Xcode without signing credentials
         run: |
-          xcodebuild -version
           xcodebuild archive -project ios/Sparky.xcodeproj -scheme Sparky -configuration Release \
             -destination 'generic/platform=iOS' -archivePath ios/build/Sparky-AppStore.xcarchive \
             'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) SPARKY_APP_STORE' CODE_SIGNING_ALLOWED=NO
           binary=ios/build/Sparky-AppStore.xcarchive/Products/Applications/Sparky.app/Sparky
           test -s "$binary"
+          test "$(plutil -extract DTSDKName raw "${binary%/*}/Info.plist")" = "iphoneos$(xcrun --sdk iphoneos --show-sdk-version)"
           if LC_ALL=C grep -aFq -e '/api/materials/' -e 'learnMaterialsOpen' -e 'exam.question.book-link' "$binary"; then
             echo "::error::The App Store executable contains private library features."
             exit 1
