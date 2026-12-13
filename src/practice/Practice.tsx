@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createBench, type View } from "./bench";
+import { DemoPlayer } from "./DemoPlayer";
+import { demonstration, type DemoCue } from "./demo";
 import {
   apply,
   available,
@@ -27,13 +29,14 @@ function initialSession() {
   }
 }
 
-function Icon({ name }: { name: "back" | "menu" | "log" | "reset" | "close" | "help" | "check" }) {
+function Icon({ name }: { name: "back" | "menu" | "log" | "reset" | "close" | "help" | "check" | "play" }) {
   const paths = {
     back: "M14 5l-7 7 7 7",
     menu: "M4 6h16M4 12h16M4 18h16",
     log: "M8 5H5v16h14V5h-3M9 3h6v4H9zM9 12h6M9 16h6",
     reset: "M4 11a8 8 0 1 1 2 7M4 4v7h7",
     close: "M6 6l12 12M6 18 18 6",
+    play: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M10 8.5v7l5.5-3.5z",
     help: "M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18M9.5 9a2.5 2.5 0 1 1 4 2c-1.3 1-1.5 1.3-1.5 2.4M12 16.8v.1",
     check: "m5 12 4 4L19 6"
   };
@@ -193,6 +196,8 @@ export function Practice({ onClose }: { onClose?: () => void }) {
   const [unavailable, setUnavailable] = useState(false);
   const [storageError, setStorageError] = useState(false);
   const [view, setView] = useState<View>("all");
+  const [demo, setDemo] = useState<DemoCue[] | null>(null);
+  const showButton = useRef<HTMLButtonElement>(null);
   const bench = useRef<ReturnType<typeof createBench> | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -253,8 +258,13 @@ export function Practice({ onClose }: { onClose?: () => void }) {
     };
   }, [send]);
   useEffect(() => {
-    bench.current?.update(s, busy, guided);
-  }, [s, busy, guided]);
+    if (!demo) bench.current?.update(s, busy, guided);
+  }, [s, busy, guided, demo]);
+  const drawDemo = useCallback((cue: DemoCue, fraction: number) => bench.current?.demonstrate(cue, fraction), []);
+  const closeDemo = useCallback(() => {
+    setDemo(null);
+    requestAnimationFrame(() => showButton.current?.focus({ preventScroll: true }));
+  }, []);
   useEffect(() => {
     try {
       localStorage.setItem(saveKey, save(s));
@@ -292,56 +302,83 @@ export function Practice({ onClose }: { onClose?: () => void }) {
           <span>{onClose ? "Practice" : "Ring final"}</span>
           <small>{onClose ? "UK ring final" : "DB 01"}</small>
         </h1>
-        <button onClick={() => open("Job log")}>
+        <button disabled={!!demo} onClick={() => open("Job log")}>
           <Icon name="log" />
           Job log
         </button>
-        <button className="pv-icon" onClick={() => open("Practice options")} aria-label="Practice options">
+        <button
+          className="pv-icon"
+          disabled={!!demo}
+          onClick={() => open("Practice options")}
+          aria-label="Practice options"
+        >
           <Icon name="menu" />
         </button>
       </header>
       <div className="pv-progress" role="progressbar" aria-label="Job progress" aria-valuenow={progress}>
         <i style={{ width: progress + "%" }} />
       </div>
-      <div className="pv-work">
-        <div className="pv-stage">
-          <div className="pv-stage-bar">
-            <span className={safe ? "pv-safe" : ""}>{supply}</span>
-            {!unavailable && (
-              <div className="pv-views" aria-label="Camera">
-                {(["all", "board", "tester"] as const).map((item) => (
-                  <button key={item} aria-pressed={view === item} onClick={() => focus(item)}>
-                    {item === "all" ? "Reset" : item === "board" ? "Board" : "Tester"}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+      <div className={demo ? "pv-work pv-showing" : "pv-work"}>
+        <div className={unavailable ? "pv-stage pv-no-3d" : "pv-stage"}>
+          {demo ? (
+            <div className="pv-demo-header">
+              <span>{unavailable ? "Guide" : "Demo"}</span>
+              <strong>{step.title}</strong>
+              <button className="pv-icon" onClick={closeDemo} aria-label="Exit demonstration">
+                <Icon name="close" />
+              </button>
+            </div>
+          ) : (
+            <div className="pv-stage-bar">
+              <span className={safe ? "pv-safe" : ""}>{supply}</span>
+              {!unavailable && (
+                <div className="pv-views" aria-label="Camera">
+                  {(["all", "board", "tester"] as const).map((item) => (
+                    <button key={item} aria-pressed={view === item} onClick={() => focus(item)}>
+                      {item === "all" ? "Reset" : item === "board" ? "Board" : "Tester"}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           <div className="pv-canvas">
             <canvas
               ref={canvas}
-              aria-label="3D training board. Drag the probes, tap the switches, rotate the dial or use the controls below."
+              aria-label={
+                demo
+                  ? "3D demonstration of " + step.title
+                  : "3D training board. Drag the probes, tap the switches, rotate the dial or use the controls below."
+              }
             />
             {unavailable && (
               <div className="pv-fallback">
                 <h2>3D view unavailable</h2>
-                <p>WebGL couldn’t start. You can still use the switches and test points below.</p>
+                <p>
+                  {demo
+                    ? "Follow the text guide below."
+                    : "WebGL couldn’t start. You can still use the switches and test points below."}
+                </p>
               </div>
             )}
           </div>
-          {!unavailable && (
-            <div className="pv-caption">
-              {step?.kind === "link"
-                ? "Join opposite legs"
-                : meter
-                  ? "Drag probes or tap a terminal"
-                  : "Drag to rotate"}
-              <span />
-              Pinch or scroll to zoom
-            </div>
+          {demo ? (
+            <DemoPlayer cues={demo} canvas={canvas} draw={drawDemo} close={closeDemo} />
+          ) : (
+            !unavailable && (
+              <div className="pv-caption">
+                {step?.kind === "link"
+                  ? "Join opposite legs"
+                  : meter
+                    ? "Drag probes or tap a terminal"
+                    : "Drag to rotate"}
+                <span />
+                Pinch or scroll to zoom
+              </div>
+            )
           )}
         </div>
-        <div className="pv-dock" ref={dock}>
+        <div className="pv-dock" ref={dock} hidden={!!demo}>
           <div className="pv-kicker">
             <span>{complete ? "Job complete" : chapters[step.chapter]}</span>
             {s.index > 0 && (
@@ -386,7 +423,20 @@ export function Practice({ onClose }: { onClose?: () => void }) {
           ) : (
             <>
               <div aria-live="polite">
-                <h2>{step.title}</h2>
+                <div className="pv-task-title">
+                  <h2>{step.title}</h2>
+                  <button
+                    className="pv-show-me"
+                    ref={showButton}
+                    disabled={busy}
+                    onClick={() => {
+                      if (timer.current === undefined) setDemo(demonstration(s));
+                    }}
+                  >
+                    <Icon name="play" />
+                    Show me
+                  </button>
+                </div>
                 <p>{step.detail}</p>
               </div>
               {s.message && (
@@ -586,8 +636,12 @@ export function Practice({ onClose }: { onClose?: () => void }) {
               </button>
               <h3>Using the bench</h3>
               <p>
-                Use Previous or select a completed check in the Job log to replay it. Resume returns you to your
-                saved step. You also rejoin automatically when you catch up.
+                Choose Show me to watch the current check. Pause or use the arrows to review each action. My turn
+                returns you to your own setup without changing your results.
+              </p>
+              <p>
+                Use Previous or select a completed check in the Job log to replay it. Resume returns you to your saved
+                step. You also rejoin automatically when you catch up.
               </p>
               <p>
                 Drag a probe by its handle and release on a terminal. You can also tap Red or Black, then tap the

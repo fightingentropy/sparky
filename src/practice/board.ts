@@ -4,6 +4,7 @@ import {
   CylinderGeometry,
   Group,
   LatheGeometry,
+  MathUtils,
   Mesh,
   MeshStandardMaterial,
   PlaneGeometry,
@@ -15,6 +16,8 @@ import { createParts, type Position } from "./parts";
 export type BoardState = {
   main: boolean;
   rcbo: boolean;
+  // Demo only. A timed trip opens the same lever without touching T.
+  tripPressed?: boolean;
   locked: boolean;
   tagged: boolean;
   a: boolean;
@@ -157,8 +160,6 @@ function enclosure(b: Batch) {
     b.label(x, 1.71, 0.921, width - 0.12, 0.23, "O OFF", white, "#13774f");
   }
   b.disc(-2.57, 2.27, 0.881, 0.221, 0.08, rubber);
-  b.disc(-2.57, 2.27, 0.934, 0.191, 0.1, yellow);
-  b.label(-2.57, 2.27, 0.987, 0.29, 0.326, "T", ink);
   b.box(-0.1, 1.67, 0.706, 2.75, 1.96, 0.077, "#99a6af", 0.035);
   b.box(-0.1, 1.67, 0.753, 2.704, 1.914, 0.08, ink, 0.031);
   b.label(-0.1, 0.982, 0.8, 2.426, 0.19, "4 mm   •   SHROUDED", shell);
@@ -174,10 +175,14 @@ function lever(b: Batch, main: boolean) {
   }
 }
 
-function padlock(b: Batch) {
+function lockClamp(b: Batch) {
   b.box(-3.62, 1.569, 1.065, 0.451, 0.49, 0.292, "#f14527", 0.049);
   b.box(-3.62, 1.415, 1.199, 0.186, 0.326, 0.105, rubber, 0.035);
   screw(b, -3.62, 1.7, 1.217);
+}
+
+function shackle(b: Batch) {
+  b.shape(new CylinderGeometry(0.049, 0.049, 0.36, 12).translate(-3.819, 0.821, 1.301), "#f6f9fa", true);
   b.tube(
     [
       [-3.819, 1, 1.301],
@@ -192,6 +197,9 @@ function padlock(b: Batch) {
     "#f6f9fa",
     true
   );
+}
+
+function padlock(b: Batch) {
   b.box(-3.62, 0.796, 1.285, 0.675, 0.713, 0.26, red, 0.062);
   b.label(-3.62, 0.86, 1.419, 0.578, 0.159, "LOCKED", ink, white);
   b.box(-3.62, 0.659, 1.42, 0.469, 0.059, 0.012, white);
@@ -398,19 +406,22 @@ export function createBoard() {
   });
   const main = piece((b) => lever(b, true));
   const rcbo = piece((b) => lever(b, false));
+  const trip = piece((b) => {
+    b.disc(-2.57, 2.27, 0.934, 0.191, 0.1, yellow);
+    b.label(-2.57, 2.27, 0.987, 0.29, 0.326, "T", ink);
+  });
   const switches = (["a", "b"] as const).flatMap((id) =>
     [true, false].map((on) => {
       const model = piece((b) => rocker(b, on));
       const [x, y] = controls[id];
       model.position.set(x, y, 0.708);
-      model.rotation.x = on ? 0.29 : -0.29;
       return { id, model, on };
     })
   );
+  const clamp = piece(lockClamp);
+  const hoop = piece(shackle);
   const lock = piece(padlock);
   const tag = piece(warningTag);
-  tag.position.set(-3.04, 0.729, 1.451);
-  tag.rotation.z = 0.262;
 
   const supply = piece((b) => b.label(-0.1, 2.38, 0.801, 2.47, 0.318, "SUPPLY  •  LIVE", white, "#c31a0e"));
   const output = piece((b) => b.label(-0.1, 2.38, 0.801, 2.47, 0.318, "MAIN SWITCH OUT", ink, shell));
@@ -426,6 +437,12 @@ export function createBoard() {
   });
   const connected = piece((b) => b.label(0, -2.18, 0.748, 2.51, 0.227, "RCBO OUTPUT", white, "#12578b"));
   const disconnected = piece((b) => b.label(0, -2.18, 0.748, 2.51, 0.227, "TEST  •  RCBO DISCONNECTED", ink, yellow));
+  lid.add(connected, disconnected);
+  const hinge = new Group();
+  hinge.position.set(0, -0.54, 0.75);
+  lid.position.copy(hinge.position).negate();
+  hinge.add(lid);
+  group.add(hinge);
   const split = piece((b) => {
     for (const leg of [1, 2]) {
       const y = leg === 1 ? -1.259 : -2.281;
@@ -441,20 +458,58 @@ export function createBoard() {
     [1, 2].map((leg) => ({ link, leg, model: piece((b) => jumper(b, points, link === "ln" ? "N" : "E", leg)) }))
   );
 
-  function update(state: BoardState) {
-    main.position.set(-3.62, state.main ? 1.71 : 1.279, 1.058);
-    rcbo.position.set(-2.34, state.rcbo ? 1.71 : 1.279, 1.058);
-    for (const { id, model, on } of switches) model.visible = state[id] === on;
-    lock.visible = state.locked;
-    tag.visible = state.tagged;
-    supply.visible = state.source;
-    output.visible = !state.source;
-    connected.visible = !state.split && !state.bypass;
-    disconnected.visible = !state.split && state.bypass;
-    lid.visible = !state.split;
-    split.visible = state.split;
+  // Derive every moving part from the two snapshots. Cancelling the demo
+  // or scrubbing backwards cannot leave a contact or mechanism half engaged.
+  function update(state: BoardState, previous = state, fraction = 1) {
+    const progress = (from: boolean, to: boolean, start = 0, end = 1) =>
+      MathUtils.lerp(+from, +to, MathUtils.smoothstep(fraction, start, end));
+    const manualTrip = state.tripPressed && previous.rcbo && !state.rcbo;
+    const press = MathUtils.smoothstep(fraction, 0.05, 0.35) - MathUtils.smoothstep(fraction, 0.65, 0.9);
+    trip.position.z = manualTrip ? -0.057 * press : 0;
+    const mainOn = progress(previous.main, state.main, 0.18, 0.76);
+    const rcboOn = manualTrip
+      ? progress(previous.rcbo, state.rcbo, 0.38, 0.66)
+      : progress(previous.rcbo, state.rcbo, 0.18, 0.76);
+    main.position.set(-3.62, 1.279 + mainOn * 0.431, 1.058 + mainOn * (1 - mainOn) * 0.19);
+    rcbo.position.set(-2.34, 1.279 + rcboOn * 0.431, 1.058 + rcboOn * (1 - rcboOn) * 0.19);
+    for (const { id, model, on } of switches) {
+      const tilt = progress(previous[id], state[id], 0.18, 0.76);
+      model.visible = on === (tilt >= 0.5);
+      model.rotation.x = 0.58 * tilt - 0.29;
+    }
+
+    // The clamp seats before the shackle, then the lock body slides up.
+    // On removal the warning tag comes away first.
+    const removing = previous.tagged && !state.locked;
+    const fit = progress(previous.locked, state.locked, removing ? 0.26 : 0);
+    const gap = 1 - MathUtils.smoothstep(fit, 0, 0.43);
+    clamp.visible = fit > 0;
+    clamp.position.set(-0.42 * gap, -0.24 * gap, 0.7 * gap);
+    const lift = 1 - MathUtils.smoothstep(fit, 0.32, 0.77);
+    hoop.visible = lock.visible = fit > 0.32;
+    hoop.position.set(-0.24 * lift, -0.31 * lift, 0.56 * lift);
+    lock.position.copy(hoop.position);
+    lock.position.y -= 0.34 * (1 - MathUtils.smoothstep(fit, 0.77, 1));
+    const hanging = progress(previous.tagged, state.tagged, 0, removing ? 0.32 : 1);
+    tag.visible = hanging > 0;
+    tag.position.set(-3.04 + 0.35 * (1 - hanging), 0.729 - 0.42 * (1 - hanging), 1.451 + 0.68 * (1 - hanging));
+    tag.rotation.z = 0.262 + 0.32 * Math.sin(hanging * Math.PI * 2) * (1 - hanging);
+
+    const active = fraction < 0.5 ? previous : state;
+    supply.visible = active.source;
+    output.visible = !active.source;
+    connected.visible = !active.bypass;
+    disconnected.visible = active.bypass;
+    const removingLinks = previous.link !== "none" && !state.split;
+    const open = progress(previous.split, state.split, removingLinks ? 0.38 : 0);
+    hinge.visible = open < 1;
+    hinge.rotation.x = -Math.PI / 2 * open;
+    split.visible = open > 0.21;
     for (const { link, leg, model } of links) {
-      model.visible = state.split && state.link === link && (leg === 1 || !state.halfLink);
+      const fitted = (s: BoardState) => s.split && s.link === link && (leg === 1 || !s.halfLink);
+      const seated = progress(fitted(previous), fitted(state), 0, removingLinks ? 0.38 : 1);
+      model.visible = seated > 0;
+      model.position.z = 0.36 * (1 - seated);
     }
   }
 

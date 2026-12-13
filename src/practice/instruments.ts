@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace
+  BoxGeometry, CanvasTexture, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace
 } from "three";
 import { createParts, type Position } from "./parts";
 import { modes } from "./lesson";
@@ -22,6 +22,7 @@ const rubber = "#37434e";
 const white = "#eff4f5";
 
 const dialAngle = (index: number) => (125 - 250 * index / (modes.length - 1)) * Math.PI / 180;
+const dialIndex = (mode: string) => Math.max(0, modes.findIndex(label => label === mode));
 const dialCentre: Position = [1.88, -0.23, 1.32];
 const testCentre: Position = [-2.12, -1.22, 1.23];
 const nullCentre: Position = [-0.35, -1.22, 1.23];
@@ -202,10 +203,23 @@ function multifunctionTester(parts: Parts) {
   return {
     group: tester,
     anchors,
-    update(state: InstrumentState) {
-      dial.rotation.z = dialAngle(Math.max(0, modes.findIndex(mode => mode === state.mode)));
-      test.position.z = testCentre[2] - (state.testing ? 0.107 : 0);
-      screen(state);
+    update(state: InstrumentState, previous: InstrumentState, fraction: number) {
+      // Travel along the printed scale, including intermediate detents. The
+      // dial has mechanical stops at OFF and RCD, so it cannot wrap round.
+      const turn = MathUtils.smoothstep(fraction, 0.08, 0.92);
+      const index = MathUtils.lerp(dialIndex(previous.mode), dialIndex(state.mode), turn);
+      dial.rotation.z = dialAngle(index);
+      const press = MathUtils.smoothstep(fraction, 0, 0.6);
+      test.position.z = testCentre[2] - 0.107 * MathUtils.lerp(+previous.testing, +state.testing, press);
+      const nulling = state.mode === "Ω" && state.nulled && !previous.nulled;
+      const stroke = MathUtils.smoothstep(fraction, 0.04, 0.32) - MathUtils.smoothstep(fraction, 0.66, 0.96);
+      zero.position.z = nullCentre[2] - (nulling ? 0.107 * stroke : 0);
+      if (previous.mode !== state.mode && turn > 0 && turn < 1) {
+        screen({ ...state, mode: modes[Math.round(index)], display: "" });
+      } else {
+        const hold = nulling ? fraction < 0.36 : previous.mode !== state.mode && turn === 0;
+        screen(hold ? previous : state);
+      }
     },
   };
 }
@@ -283,12 +297,14 @@ export function createInstruments() {
     controls,
     points,
     anchors,
-    update(state: InstrumentState) {
-      indicator.group.visible = state.indicator;
-      tester.group.visible = !state.indicator;
-      Object.assign(anchors, state.indicator ? indicator.anchors : tester.anchors);
-      if (state.indicator) indicator.active.visible = state.display === "230 V";
-      else tester.update(state);
+    update(state: InstrumentState, previous = state, fraction = 1) {
+      const active = fraction < 0.5 ? previous : state;
+      indicator.group.visible = active.indicator;
+      tester.group.visible = !active.indicator;
+      Object.assign(anchors, active.indicator ? indicator.anchors : tester.anchors);
+      if (active.indicator) indicator.active.visible = active.display === "230 V";
+      else if (previous.indicator !== state.indicator) tester.update(active, active, 1);
+      else tester.update(state, previous, fraction);
     },
   };
 }
