@@ -1030,3 +1030,27 @@ html.reduce-motion .learn-progress-bar > span { transition: none; }
   .learn-confirm-backdrop { animation: none; }
   .learn-progress-bar > span { transition: none; }
 }
+
+.learn-practice {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--text-strong);
+}
+.learn-practice:hover { border-color: var(--border-strong); }
+.learn-practice-icon {
+  width: 48px;
+  height: 48px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--learn-topic-bg);
+  color: var(--learn-topic-fg);
+}
+.learn-practice span { color: var(--muted-strong); font-size: .84rem; }
+.learn-practice small { display: block; font-weight: 650; letter-spacing: .09em; text-transform: uppercase; }
+.learn-practice strong { display: block; font-size: 1.14rem; letter-spacing: -.025em; color: var(--text-strong); }

@@ -26,6 +26,7 @@ for (const lazyAsset of [
   "InteractivePage-",
   "FaultFinding-",
   "PanelTrainer-",
+  "Practice-",
   "pdfmake-",
   "vfs_fonts-",
 ]) {

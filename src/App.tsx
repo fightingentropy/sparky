@@ -32,6 +32,7 @@ import {
 // unchanged. Their props are referentially stable across keystrokes (isActive
 // is a boolean; the navigation callbacks below are useCallback'd).
 const ExamPage = memo(lazy(() => import("./ExamPage").then((m) => ({ default: m.ExamPage }))));
+const Practice = lazy(() => import("./practice/Practice").then((m) => ({ default: m.Practice })));
 const InteractivePage = memo(lazy(() => import("./InteractivePage").then((m) => ({ default: m.InteractivePage }))));
 const LearnPage = memo(lazy(() => import("./LearnPage").then((m) => ({ default: m.LearnPage }))));
 import { useAuth } from "./AuthContext";
@@ -52,7 +53,7 @@ import {
 } from "./cheatSheetSections";
 import { LEARN_ROADMAP } from "./learnRoadmap";
 
-type PageId = NavigationPageId | "interactive" | "settings";
+type PageId = NavigationPageId | "practice" | "interactive" | "settings";
 
 type Applet = {
   id: string;
@@ -96,13 +97,14 @@ const PALETTE_GROUP_LABELS: Record<string, string> = {
 
 const PAGE_NAV_ITEMS: { id: PageId; label: string }[] = [
   ...NAVIGATION_ITEMS,
+  { id: "practice", label: "Practice" },
   { id: "interactive", label: "Interactive" }
 ];
 
 const PRIMARY_NAV_ITEMS = NAVIGATION_ITEMS;
 
 // The primary pages surfaced in the mobile bottom tab bar. The remaining pages
-// (Interactive, Settings) stay reachable from the avatar menu and the
+// (Practice, Interactive, Settings) stay reachable from the avatar menu and the
 // command palette, both of which list every page. Exam actions sit above the
 // tab bar so primary navigation remains available during practice.
 const MOBILE_TAB_ITEMS: { id: NavigationPageId; label: string; icon: ReactNode }[] = [
@@ -350,6 +352,7 @@ function getPageFromLocation(): PageId {
   if (path === "/tools") return "home";
   if (path === "/notes" || path === "/cheatsheet") return "cheatsheet";
   if (path === "/learn" || path === "/guides") return "learn";
+  if (path === "/practice") return "practice";
   if (path === "/interactive") return "interactive";
   if (path === "/settings") return "settings";
   return DEFAULT_PAGE;
@@ -365,6 +368,8 @@ function getPageHref(page: PageId): string {
       return "/learn";
     case "exams":
       return "/";
+    case "practice":
+      return "/practice";
     case "interactive":
       return "/interactive";
     case "settings":
@@ -502,6 +507,8 @@ export default function App() {
       }, 50);
     }
   }, []);
+
+  const openPractice = useCallback(() => navigateTo("practice"), [navigateTo]);
 
   // A link names a specific exam, so reveal it if the user (or the default list)
   // hid it; otherwise the Exams page would silently fall back to another exam.
@@ -677,6 +684,13 @@ export default function App() {
         action: () => navigateTo("home")
       },
       {
+        title: "Practice",
+        subtitle: "3D test board · Safe isolation and initial verification",
+        tag: "Page",
+        keywords: "tester leads ring final testing inspection BS 7671 continuity insulation RCBO simulation",
+        action: openPractice
+      },
+      {
         title: "Interactive",
         subtitle: "Build and energize circuits with floating tips.",
         tag: "Page",
@@ -733,7 +747,7 @@ export default function App() {
         }))
       ])
     ];
-  }, [navigateTo, openLearnNode]);
+  }, [navigateTo, openLearnNode, openPractice]);
 
   const paletteItems = useMemo(
     () =>
@@ -776,6 +790,7 @@ export default function App() {
       cheatsheet: "Notes",
       learn: "Learn",
       exams: "Practice Exams",
+      practice: "3D testing practice",
       interactive: "Interactive Training",
       settings: "Profile & settings"
     };
@@ -1716,10 +1731,17 @@ export default function App() {
               materials={library}
               onOpenExam={openPracticeExam}
               onOpenNote={handleOpenNote}
+              onOpenPractice={openPractice}
             />
           ) : null}
           {visitedPages.has("interactive") ? <InteractivePage isActive={page === "interactive"} /> : null}
         </Suspense>
+
+        {page === "practice" && (
+          <Suspense fallback={<p role="status">Loading the practice board…</p>}>
+            <Practice onClose={() => navigateTo("learn")} />
+          </Suspense>
+        )}
 
         <SettingsPage
           isActive={page === "settings"}

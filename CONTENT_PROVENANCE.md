@@ -37,3 +37,16 @@ The automated “exactly one correct answer” gate proves that each question ha
 All 10 web calculator definitions have provenance records and independently authored golden fixtures. One calculation path relies on BS 7671 Appendix 4 and is marked for licensed confirmation. The structural calculator separates the public Approved Document A wall-chase locator from an unverified local one-eighth joist-notch convention; the latter remains marked for editorial confirmation.
 
 The native app currently exposes two calculator surfaces and has four native calculation engines. Native unit tests cover those engines and their shared bend conventions, while the complete 10-calculator golden suite executes against the web implementations. Generated iOS content parity does not imply that all 10 web calculators have native UI/engine parity.
+
+## 3D practice board
+
+The practice exercise is separate from the exam bank. Its original scenario models a single UK TN-C-S supply, one B32 Type A RCBO and two points on a ring. The 230 V supply, impedances, 24 ms trip, wiring resistances, design limits and fault values are simulated examples. The ring solver uses two taps at one eighth and one half of the conductor length. The trainer assumes a verified earth, no parallel paths for the bonding and external loop tests and an enclosed source test fixture. No real installation certificate is generated.
+
+Technical references reviewed on 13 December 2026 include the following.
+
+- For identification, locking off, proving dead and instrument suitability, see [HSE HSG85, paragraphs 46–59](https://www.hse.gov.uk/pubns/priced/hsg85.pdf), [HSE GS38](https://www.hse.gov.uk/pubns/books/gs38.htm) and [NICEIC safe isolation](https://niceic.com/views/safe-isolation-procedure-in-10-easy-steps/).
+- For the project edition and intended handover documents, see the IET [edition checker](https://electrical.theiet.org/bs-7671-18th-edition-wiring-regulations/ensure-you-are-up-to-date-with-bs-7671) and [BS 7671:2018+A4:2026 model forms](https://electrical.theiet.org/bs-7671-18th-edition-wiring-regulations/model-forms).
+- For ring tests and interpretation, see the IET [Guidance Note 3 ninth edition errata, section 2.6.6](https://electrical.theiet.org/media/qxhf2est/guidance-note-3-2022-ninth-edition-first-printing-errata-november-2024.pdf) and [Wiring Matters on step 3 variation](https://electrical.theiet.org/wiring-matters/years/2022/89-march-2022/resistance-readings-for-step-3-of-the-ring-final-circuit-test/).
+- For insulation, polarity, loop impedance, prospective fault current and residual current testing, see the IET [inspection and testing FAQs](https://electrical.theiet.org/bs-7671-18th-edition-wiring-regulations/faqs/inspection-and-testing-faqs/) and [minimising live testing for initial verification](https://electrical.theiet.org/wiring-matters/years/2025/105-may-2025/minimizing-unnecessary-live-testing-for-initial-verification/).
+
+Some explanatory publications predate Amendment 4. A competent UK inspector should review this exercise against the complete current BS 7671 Part 6, Guidance Note 3 and equipment instructions before formal assessment use.

@@ -1,6 +1,7 @@
 {
   "type": "xcode",
   "app": "ios",
+  "install": "bun install --frozen-lockfile",
   "generate": "xcodegen generate",
   "project": "Sparky.xcodeproj",
   "scheme": "Sparky"

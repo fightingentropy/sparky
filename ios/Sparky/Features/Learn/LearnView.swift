@@ -10,6 +10,7 @@ struct LearnView: View {
 
     @State private var presentedNode: LearnSheetTarget?
     @State private var showingResetConfirmation = false
+    @State private var showingPractice = false
     /// Opens the Continue node's sheet once the scroll has settled; cancelled if the user moves on.
     @State private var continueTask: Task<Void, Never>?
 
@@ -46,6 +47,16 @@ struct LearnView: View {
                             ) { nodeID in
                                 continueLearning(at: nodeID, proxy: proxy)
                             }
+
+                            Button {
+                                continueTask?.cancel()
+                                Haptics.selection()
+                                showingPractice = true
+                            } label: {
+                                LearnPracticeCard()
+                            }
+                            .buttonStyle(SparkyPressStyle())
+                            .accessibilityIdentifier("learn-practice")
 
                             LearnMaterialsSection(materials: materials)
 
@@ -84,6 +95,9 @@ struct LearnView: View {
         .onDisappear { continueTask?.cancel() }
         .onChange(of: router.selectedTab) { _, tab in
             if tab != .learn { continueTask?.cancel() }
+        }
+        .fullScreenCover(isPresented: $showingPractice) {
+            PracticeView()
         }
         .sheet(item: $presentedNode) { target in
             LearnNodeSheet(
@@ -157,6 +171,40 @@ struct LearnView: View {
             guard !Task.isCancelled, router.selectedTab == .learn, presentedNode == nil else { return }
             presentedNode = LearnSheetTarget(id: nodeID)
         }
+    }
+}
+
+private struct LearnPracticeCard: View {
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "cube")
+                .font(.system(size: 24, weight: .medium))
+                .foregroundStyle(Color.learnTopicText)
+                .frame(width: 48, height: 48)
+                .background(Color.learnTopicFill, in: RoundedRectangle(cornerRadius: 12))
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 4) {
+                SparkyEyebrow(text: "Practice")
+                Text("3D test board")
+                    .sparkyFont(size: 20, weight: .semibold, relativeTo: .title3)
+                    .tracking(-0.4)
+                    .foregroundStyle(Color.sparkyText)
+                Text("Practise safe isolation and initial verification with a virtual tester.")
+                    .font(.sparky(.footnote))
+                    .foregroundStyle(Color.sparkyMuted)
+            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Image(systemName: "arrow.up.right")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.sparkyText)
+                .accessibilityHidden(true)
+        }
+        .sparkyCard()
+        .contentShape(Rectangle())
     }
 }
 

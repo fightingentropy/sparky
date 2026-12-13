@@ -4,6 +4,7 @@ Sparky is an electrician toolkit and study companion with a Bun/React web app an
 
 The iOS app includes:
 
+- a 3D test board for supervised UK inspection and testing practice
 - two site calculators (containment bend cut and angle drop) with draggable, live diagrams
 - searchable, saveable technical notes
 - 12 exam subjects, 100 tests, and 4,038 deterministic served questions
@@ -11,7 +12,15 @@ The iOS app includes:
 - optional sign-in that syncs exam progress with the web app
 - native navigation, Dynamic Type, haptics, and light/dark appearances
 
-The React/WebGL interactive trainers remain in the web client.
+## 3D testing practice
+
+Open **Learn → Practice → 3D test board** on iOS or web. The web route is [/practice](http://localhost:4173/practice). The other interactive trainers remain web-only.
+
+The exercise covers a new two-outlet ring final on an existing single-phase TN-C-S training rig. Use the guided session or choose a hidden defect. Drag the probes, tap test points, fit links between the ring ends and operate the tester. The **Points** menu and the controls below the board provide alternatives to dragging. Use **Job log** to review the readings, fill in the calculated results and check your progress. Each client stores its own session locally.
+
+The simulator covers safe isolation and proving dead, inspection, bonding, ring continuity, insulation, polarity, source checks, automatic disconnection, RCBO operation and simulated handover. The simulator uses guarded test ports and instructor-controlled preparation. The readings and equipment are illustrative. The job log has no certification status. Other supply arrangements, special locations and actual electrical work require a separate assessment.
+
+The exercise in [src/practice](src/practice) is shared by the lazy-loaded web page and the offline iOS view. The web client caches the 3D assets after first use. XcodeGen runs [the offline bundler](scripts/build-ios-practice.ts) to regenerate `ios/.build/practice.html` during project generation. The iOS version has no runtime network dependency. Run `bun run test src/practice` for the workflow, fault, circuit and mesh tests.
 
 ## Run locally
 
@@ -37,7 +46,7 @@ bun run build
 
 ## Native iOS app
 
-The generated Xcode project requires Xcode 26 and [XcodeGen](https://github.com/yonaskolb/XcodeGen). Regenerate it whenever `project.yml` or the shared study content changes:
+The generated Xcode project requires Xcode 26 and [XcodeGen](https://github.com/yonaskolb/XcodeGen). Regenerate it after changes to `project.yml`, `src/practice`, `src/theme.css`, the offline bundler or the shared study content.
 
 ```sh
 bun run ios:project

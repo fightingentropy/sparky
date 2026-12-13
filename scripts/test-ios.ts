@@ -27,6 +27,7 @@ async function output(command: string[]): Promise<string> {
 }
 
 type Simulator = {
+  deviceTypeIdentifier?: string;
   isAvailable?: boolean;
   name?: string;
   state?: string;
@@ -45,7 +46,9 @@ const candidates = runtimeEntries.flatMap(([, devices]) =>
   devices.filter(
     (device) =>
       device.isAvailable !== false &&
-      device.name?.startsWith("iPhone") &&
+      // Integrated simulators can use a project name instead of the model name.
+      (device.deviceTypeIdentifier?.startsWith("com.apple.CoreSimulator.SimDeviceType.iPhone-") ??
+        device.name?.startsWith("iPhone")) &&
       typeof device.udid === "string",
   ),
 );

@@ -1,0 +1,277 @@
+/* The web page and the offline iOS board both use Sparky's theme.css. */
+.pv {
+  color: var(--text);
+  background: var(--bg);
+  font: .9375rem/1.5 var(--font-ui);
+  display: grid;
+  grid-template-rows: auto 4px minmax(0, 1fr);
+  gap: 16px;
+  height: max(560px, calc(100dvh - 132px));
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+.pv :is(h1, h2, h3, p, dl, dd, fieldset) { margin: 0; color: inherit; }
+.pv button {
+  font: 600 .875rem/1.25 var(--font-ui);
+  min-height: 44px;
+  padding: 9px 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  color: var(--text);
+  background: transparent;
+  touch-action: manipulation;
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease), transform 200ms var(--ease), opacity 200ms var(--ease);
+}
+.pv button:disabled { color: var(--muted); opacity: .65; cursor: default; }
+.pv button:active:not(:disabled) { opacity: .85; transform: scale(.97); }
+.pv :focus-visible { outline: 2px solid var(--text-strong); outline-offset: 2px; }
+.pv button svg { flex: none; }
+.pv-bar, .pv-kicker, .pv-stage-bar, .pv-dock footer, .pv-sheet header,
+.pv-reading, .pv-caption, .pv-leads, .pv-row { display: flex; align-items: center; gap: 8px; }
+
+/* Page header, progress and work area */
+.pv-bar h1 {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 700 clamp(1.9rem, 3.6vw, 2.5rem)/1.12 var(--font-heading);
+  letter-spacing: -.03em;
+  color: var(--text-strong);
+}
+.pv-bar h1 span::after { content: "."; color: var(--green); }
+.pv h1 small {
+  display: block;
+  font: 400 .9375rem/1.5 var(--font-ui);
+  color: var(--muted);
+  letter-spacing: normal;
+  margin-top: 6px;
+}
+.pv .pv-icon {
+  flex: none;
+  border-radius: 50%;
+  width: 44px;
+  padding: 0;
+  color: var(--muted-strong);
+}
+.pv-bar > .pv-icon:first-child { display: none; }
+.pv .pv-kicker button, .pv footer button {
+  border: 0;
+  background: transparent;
+  padding: 4px;
+  min-width: 40px;
+}
+.pv-progress { background: var(--track); border-radius: 999px; overflow: hidden; }
+.pv-progress i { display: block; height: 100%; background: var(--green); border-radius: inherit; transition: width 300ms var(--ease); }
+.pv-work { display: grid; min-height: 0; grid-template-columns: minmax(0, 1fr) clamp(362px, 33%, 420px); gap: 16px; }
+.pv-stage, .pv-dock {
+  min-height: 0;
+  min-width: 0;
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+}
+.pv-stage {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+.pv-stage-bar { flex-wrap: wrap; justify-content: space-between; padding: 16px 18px 0; }
+.pv-stage-bar > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--warning-text);
+  font-size: .8125rem;
+  font-weight: 600;
+}
+.pv-stage-bar > span::before { content: ""; width: 7px; height: 7px; background: currentColor; border-radius: 50%; }
+.pv-stage-bar > .pv-safe { color: var(--success-text); }
+.pv-views, .pv-modes { display: flex; flex-wrap: wrap; padding: 3px; border-radius: var(--radius-md); background: var(--surface-alt); }
+.pv .pv-views button, .pv .pv-modes button {
+  min-height: 34px;
+  border: none;
+  font-size: .8125rem;
+  font-weight: 500;
+  padding: 5px 13px;
+  color: var(--muted-strong);
+  border-radius: var(--radius-sm);
+}
+.pv .pv-views button[aria-pressed="true"], .pv .pv-modes button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
+}
+.pv-canvas { position: relative; min-height: 0; min-width: 0; }
+.pv canvas { display: block; width: 100%; height: 100%; position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
+.pv-fallback { position: absolute; inset: 0; padding: 16px; display: grid; place-content: center; text-align: center; }
+.pv-caption { justify-content: center; color: var(--muted); padding: 10px 0 17px; font-size: .8125rem; flex-wrap: wrap; }
+.pv-caption span { width: 3px; height: 3px; border-radius: 50%; background: currentColor; }
+
+/* Instructions, responses and feedback */
+.pv-dock { padding: 20px; overflow-y: auto; overscroll-behavior: contain; }
+.pv-kicker {
+  justify-content: space-between;
+  font-size: .6875rem;
+  letter-spacing: .07em;
+  color: var(--muted);
+  font-weight: 500;
+  text-transform: uppercase;
+}
+.pv .pv-kicker button { font: .8125rem var(--font-mono); color: var(--muted); min-height: 36px; }
+.pv h2 { font: 700 1.5rem/1.2 var(--font-heading); letter-spacing: -.03em; margin: 8px 0; color: var(--text-strong); }
+.pv p { color: var(--muted-strong); line-height: 1.5; margin: 0 0 16px; }
+.pv .pv-primary, .pv .pv-full { width: 100%; min-height: 46px; }
+.pv .pv-primary { color: var(--on-primary); background: var(--primary); border-color: var(--primary); font-size: .9375rem; }
+.pv .pv-full { margin-top: 10px; }
+.pv-choices { display: grid; gap: 8px; }
+.pv .pv-choices button { justify-content: flex-start; text-align: left; line-height: 1.4; font-weight: 500; background: var(--surface-alt); border-color: transparent; }
+.pv .pv-note { font-size: .875rem; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; background: var(--warning-soft); color: var(--warning-text); }
+.pv-dock footer { justify-content: space-between; margin-top: 20px; border-top: 1px solid var(--line); padding-top: 8px; color: var(--muted); font-size: .75rem; }
+.pv footer button { font-size: .8125rem; color: var(--muted-strong); font-weight: 500; }
+.pv-entry { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr) auto auto; }
+.pv-entry label { display: flex; align-items: center; gap: 6px; padding-right: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-md); }
+.pv-entry label:focus-within { border-color: var(--text-strong); box-shadow: 0 0 0 3px var(--accent-focus); }
+.pv .pv-entry input { background: transparent; color: var(--text-strong); border: 0; padding: 10px 0 10px 10px; min-width: 0; font: 1.0625rem var(--font-mono); }
+.pv .pv-entry input:focus { box-shadow: none; outline: 0; }
+.pv-entry input::placeholder { color: var(--muted); }
+
+/* Meter controls. Lead markers keep the same physical identity in both themes. */
+.pv .pv-meter { border: none; padding: 0; min-width: 0; display: grid; gap: 10px; }
+.pv-reading { justify-content: space-between; background: var(--surface-alt); border-radius: 12px; padding: 11px 13px; }
+.pv-reading b { color: var(--muted); font-size: .6875rem; font-weight: 500; letter-spacing: .07em; text-transform: uppercase; }
+.pv-reading span { display: block; font-size: .875rem; font-weight: 600; }
+.pv-reading output { font: 500 1.125rem var(--font-mono); letter-spacing: -.03em; color: var(--text-strong); text-align: right; }
+.pv .pv-modes button { flex: 1; padding: 5px 2px; min-height: 38px; white-space: nowrap; }
+.pv-row > *, .pv-leads .pv-lead { flex: 1; }
+.pv-row, .pv-leads { flex-wrap: wrap; }
+.pv-leads button { font-size: .8125rem; padding: 7px 10px; }
+.pv .pv-lead { font-size: .75rem; min-width: 4.5rem; gap: 7px; padding: 5px; color: var(--muted); font-weight: 500; }
+.pv-lead span { text-align: left; }
+.pv-lead b { display: block; color: var(--text-strong); font-size: .8125rem; font-weight: 600; }
+.pv-lead i, .pv-points :is(.pv-r, .pv-b)::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: black;
+  box-shadow: 0 0 0 1px var(--muted);
+  flex: none;
+}
+.pv .pv-red i, .pv-points .pv-r::before { background: var(--red); box-shadow: none; }
+.pv .pv-lead[aria-pressed="true"], .pv .pv-points :is(.pv-r, .pv-b) {
+  background: var(--surface-alt);
+  border-color: var(--text-strong);
+  color: var(--muted-strong);
+}
+.pv-row button { min-height: 46px; padding: 8px; }
+.pv-current { font: .75rem var(--font-mono); color: var(--muted-strong); }
+.pv :is(.pv-kicker button, output, .pv-current, .pv-chapter small, .pv-chapter dd, input) { font-variant-numeric: tabular-nums; }
+
+/* Job log and options */
+.pv-sheet {
+  background: var(--surface);
+  color: var(--text);
+  padding: 0;
+  margin: auto;
+  border: none;
+  border-radius: var(--radius-lg);
+  width: min(480px, calc(100vw - 24px));
+  max-width: 100%;
+  max-height: 88dvh;
+  overscroll-behavior: contain;
+}
+.pv-sheet::backdrop { background: var(--scrim); }
+.pv-sheet section { padding: 0 20px 20px; }
+.pv-sheet header { justify-content: space-between; position: sticky; top: 0; background: var(--surface); padding: 10px 0; }
+.pv-sheet h2 { font-size: 1.3rem; }
+.pv-sheet h3 { font: 600 1.0625rem var(--font-heading); letter-spacing: -.015em; margin: 20px 0 6px; }
+.pv-sheet p { font-size: .875rem; }
+.pv-chapter { border-top: 1px solid var(--line); }
+.pv-chapter summary { padding: 13px 0; font-weight: 600; cursor: pointer; }
+.pv-chapter summary small { float: right; font: .8125rem var(--font-mono); color: var(--muted); }
+.pv-chapter dl { font-size: .875rem; color: var(--muted-strong); margin-bottom: 13px; }
+.pv-chapter dl div { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; }
+.pv-chapter dd { text-align: right; color: var(--text-strong); max-width: 54%; }
+.pv-chapter dd small { display: block; font: .8125rem var(--font-mono); color: var(--success-text); }
+.pv-points { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin: 14px 0; }
+.pv .pv-points button { font-size: .8125rem; padding: 6px; }
+@media (hover: hover) {
+  .pv button:where(:hover:not(:disabled, [aria-pressed="true"])) { background-color: var(--surface-alt); border-color: var(--border-strong); }
+  .pv .pv-primary:hover:not(:disabled) { background-color: color-mix(in srgb, var(--primary) 88%, var(--bg)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pv button, .pv-progress i { transition: none; }
+  .pv button:active:not(:disabled) { transform: none; }
+}
+html.reduce-motion .pv button, html.reduce-motion .pv-progress i { transition: none; }
+html.reduce-motion .pv button:active:not(:disabled) { transform: none; }
+
+/* Keep the full height for the board on phones and in the native sheet. */
+.practice-ios .pv { height: 100dvh; padding: 0 16px 8px; gap: 10px; }
+.practice-ios .pv-bar h1 { font-size: 1.15rem; font-weight: 600; letter-spacing: -.02em; }
+.practice-ios .pv-bar h1 span::after { content: none; }
+.practice-ios .pv h1 small { display: inline; margin: 0 0 0 10px; font-size: .8125rem; }
+.practice-ios .pv .pv-icon { width: 36px; min-height: 36px; background: var(--surface-alt); color: var(--text-strong); border: none; }
+.practice-ios .pv-dock > .pv-primary { min-height: 52px; border-radius: 14px; }
+@media (max-width: 720px), (max-height: 490px) {
+  body[data-page="practice"] { overflow: hidden; }
+  body[data-page="practice"] :is(.topbar, .mobile-tabbar) { display: none; }
+  body[data-page="practice"] .pv {
+    position: fixed;
+    inset: 0;
+    height: 100dvh;
+    padding: env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    z-index: 47;
+    gap: 10px;
+  }
+  .pv-bar > .pv-icon:first-child { display: inline-flex; }
+  .pv-bar h1 { font-size: 1.5rem; }
+  .pv h1 small { display: none; }
+}
+@media (max-width: 850px) and (orientation: portrait), (max-width: 680px) {
+  .pv-bar { gap: 6px; }
+  .pv-bar button { padding: 6px 10px; }
+  .pv-work { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 10px; }
+  .pv-stage-bar { padding: 6px 12px 0; }
+  .pv-stage-bar > span { font-size: .75rem; }
+  .pv .pv-views button { font-size: .75rem; padding: 5px 10px; }
+  .pv-caption { display: none; }
+  .pv-dock { padding: 6px 16px 10px; max-height: 49dvh; }
+  .pv .pv-kicker button { min-height: 29px; }
+  .pv h2 { font-size: 1.25rem; font-weight: 600; letter-spacing: -.02em; margin: 2px 0 5px; }
+  .pv p { font-size: .875rem; line-height: 1.4; margin-bottom: 10px; }
+  .pv .pv-meter { gap: 6px; }
+  .pv-reading { padding: 6px 11px; }
+  .pv-reading span { font-size: .8125rem; }
+  .pv-reading output { font-size: 1rem; }
+  .pv .pv-modes button { font-size: .75rem; min-height: 34px; }
+  .pv .pv-leads { gap: 5px; }
+  .pv-dock footer { margin-top: 8px; padding-top: 0; border: 0; }
+  .pv-dock:has(.pv-meter) footer { display: none; }
+  .pv .pv-row button { font-size: .875rem; min-height: 43px; }
+}
+@media (max-width: 400px) {
+  .pv-dock { padding-inline: 10px; }
+  .pv .pv-leads button { font-size: .75rem; padding: 5px; }
+  .pv-stage-bar { padding-inline: 8px; }
+  .pv .pv-views button { padding-inline: 7px; }
+  .pv-entry button { padding-inline: 9px; }
+}
+@media (max-width: 370px) {
+  .practice-ios .pv h1 small { display: none; }
+  .pv-bar { flex-wrap: wrap; }
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  .pv-work { grid-template-columns: minmax(0, 1fr) min(44vw, 370px); grid-template-rows: 1fr; }
+  .pv-caption { display: none; }
+  .pv-dock { padding: 5px 12px; max-height: none; }
+  .pv-stage-bar { padding: 3px 8px; }
+  .pv .pv-views button { padding-inline: 8px; }
+}
+@media (max-height: 710px) and (orientation: portrait) {
+  .pv-dock { max-height: 55dvh; }
+}

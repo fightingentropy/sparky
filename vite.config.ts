@@ -66,6 +66,7 @@ export default defineConfig({
           "assets/InteractivePage-*.js",
           "assets/FaultFinding-*.*",
           "assets/PanelTrainer-*.*",
+          "assets/Practice-*.*",
           "assets/pdfmake-*.js",
           "assets/vfs_fonts-*.js",
           // Build source for maskable-512.png — never referenced at runtime.
@@ -114,7 +115,7 @@ export default defineConfig({
             // Vite-hashed URLs make CacheFirst safe without adding megabytes to
             // the service worker's initial install transaction.
             urlPattern:
-              /\/assets\/(ExamPage|InteractivePage|FaultFinding|PanelTrainer|pdfmake|vfs_fonts)-.*\.(?:js|css)$/,
+              /\/assets\/(ExamPage|InteractivePage|FaultFinding|PanelTrainer|Practice|pdfmake|vfs_fonts)-.*\.(?:js|css)$/,
             handler: "CacheFirst",
             options: {
               cacheName: `lazy-pages-${CONTENT_CACHE_VERSION}`,

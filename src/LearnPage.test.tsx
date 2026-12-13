@@ -41,6 +41,8 @@ describe("Learn roadmap page", () => {
   it("draws every stage heading and every node as one labelled button", () => {
     const markup = renderPage();
 
+    expect(markup).toContain('href="/practice"');
+    expect(markup).toContain("3D test board");
     expect(markup).toContain("Electrician roadmap");
     LEARN_ROADMAP.stages.forEach((stage, index) => {
       expect(markup).toContain(`>Stage ${index + 1}<`);

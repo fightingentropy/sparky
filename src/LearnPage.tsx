@@ -48,6 +48,7 @@ type Props = {
   target: { nodeId: string; nonce: number } | null;
   /** The signed-in account's private library shelf; empty for everyone else. */
   materials?: readonly LibraryMaterial[] | null;
+  onOpenPractice?: () => void;
   onOpenExam: (examId: ExamId) => void;
   onOpenNote: (noteId: string) => void;
 };
@@ -620,7 +621,7 @@ function ResetDialog({ count, onCancel, onConfirm }: { count: number; onCancel: 
 
 // ── Page ───────────────────────────────────────────────────────────────────
 
-export function LearnPage({ isActive, target, materials, onOpenExam, onOpenNote }: Props) {
+export function LearnPage({ isActive, target, materials, onOpenExam, onOpenNote, onOpenPractice }: Props) {
   const [progress, setProgress] = usePersistedState<LearnProgress>(LEARN_PROGRESS_STORAGE_KEY, {}, isLearnProgress);
   const [openNodeId, setOpenNodeId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -862,6 +863,24 @@ export function LearnPage({ isActive, target, materials, onOpenExam, onOpenNote 
           <p className="learn-progress-done">Every topic is done. Revisit any of them below whenever you like.</p>
         )}
       </section>
+
+      <a className="learn-practice" href="/practice" onClick={event => {
+        if (!onOpenPractice || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+        event.preventDefault();
+        onOpenPractice();
+      }}>
+        <svg className="learn-practice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10" />
+        </svg>
+        <span>
+          <small>Practice</small>
+          <strong>3D test board</strong>
+          Practise safe isolation and initial verification with a virtual tester.
+        </span>
+        <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" aria-hidden="true">
+          <path d="M5 19 19 5M5 5h14v14" />
+        </svg>
+      </a>
 
       <LearnMaterials materials={materials} />
 
