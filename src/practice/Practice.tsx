@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createBench, type View } from "./bench";
-import { DemoPlayer } from "./DemoPlayer";
+import { DemoPlayer, reducedMotion } from "./DemoPlayer";
 import { demoFrame, demonstration, type DemoCue } from "./demo";
 import {
   apply,
@@ -264,7 +264,7 @@ export function Practice({ onClose }: { onClose?: () => void }) {
     };
   }, [send]);
   useEffect(() => {
-    if (!demo) bench.current?.update(s, busy, guided);
+    if (!demo) bench.current?.update(s, busy, guided, !reducedMotion());
   }, [s, busy, guided, demo]);
   const drawDemo = useCallback((cue: DemoCue, fraction: number) => {
     const frame = demoFrame(cue, fraction);

@@ -1,17 +1,26 @@
-import {
-  BoxGeometry,
-  CanvasTexture,
-  CylinderGeometry,
-  Group,
-  LatheGeometry,
-  MathUtils,
-  Mesh,
-  MeshStandardMaterial,
-  PlaneGeometry,
-  SRGBColorSpace,
-  Vector2
-} from "three";
+import { BoxGeometry, CylinderGeometry, Group, LatheGeometry, MathUtils, Path, TorusGeometry, Vector2 } from "three";
 import { createParts, type Position } from "./parts";
+import {
+  bonding,
+  chassis,
+  plateShading,
+  cableWindows,
+  outlet,
+  polygon,
+  solid,
+  screw,
+  socketX,
+  white,
+  shell,
+  ink,
+  rubber,
+  red,
+  yellow,
+  blue,
+  green,
+  steel,
+  type Batch
+} from "./boardHardware";
 
 export type BoardState = {
   main: boolean;
@@ -29,160 +38,166 @@ export type BoardState = {
   source: boolean;
 };
 
-type Batch = ReturnType<ReturnType<typeof createParts>["batch"]>;
-
-const white = "#f4f4f0";
-const shell = "#d4d9dc";
-const ink = "#18232c";
-const rubber = "#34414d";
-const steel = "#adb9c4";
-const red = "#dd2c22";
-const yellow = "#ffbc1f";
-const blue = "#0d6dc3";
-const green = "#129455";
 const colours = { L: "#ad5126", N: blue, E: green };
 const poles = ["L", "N", "E"] as const;
-const socketX = 3.21;
 
-function screw(b: Batch, x: number, y: number, z: number, radius = 0.07) {
-  b.disc(x, y, z, radius * 1.18, 0.012, "#69727c");
-  b.disc(x, y, z + 0.008, radius, 0.02, "#e0e3e9", true);
-  for (const angle of [0.38, 0.38 + Math.PI / 2]) {
-    b.shape(new BoxGeometry(radius * 1.55, radius * 0.25, 0.004).rotateZ(angle).translate(x, y, z + 0.019), rubber);
-  }
-}
-
-// Powder-coated backing sheet with contact shadows baked under the fixtures.
-// This keeps the depth cues on small GPUs without needing a shadow map.
-function backplate() {
-  const c = document.createElement("canvas");
-  c.width = 1000;
-  c.height = 700;
-  const ctx = c.getContext("2d")!;
-  const finish = ctx.createLinearGradient(0, 0, 820, 700);
-  finish.addColorStop(0, "#627888");
-  finish.addColorStop(0.4, "#445565");
-  finish.addColorStop(1, "#2d3946");
-  ctx.fillStyle = finish;
-  ctx.fillRect(0, 0, 1000, 700);
-  for (let x = 25; x < 1000; x += 25) {
-    for (let y = 25; y < 700; y += 25) {
-      ctx.fillStyle = "#dbe9f235";
-      ctx.fillRect(x - 1, y, 2, 2);
-      ctx.fillStyle = "#10192485";
-      ctx.fillRect(x - 1, y - 1, 2, 2);
-    }
-  }
-  ctx.fillStyle = "#202934";
-  ctx.shadowColor = "#050e19bb";
-  ctx.shadowBlur = 17;
-  ctx.shadowOffsetX = 4;
-  ctx.shadowOffsetY = 10;
-  ctx.fillRect(50, 44, 586, 270);
-  ctx.fillRect(341, 405, 318, 218);
-  for (const x of [179, 821]) ctx.fillRect(x - 110, 408, 220, 210);
-  ctx.fillRect(891, 54, 28, 245);
-  ctx.fillRect(665, 156, 119, 71);
-  const map = new CanvasTexture(c);
-  map.colorSpace = SRGBColorSpace;
-  return new Mesh(new PlaneGeometry(10, 7), new MeshStandardMaterial({ map, roughness: 0.85 }));
-}
-
-function chassis(b: Batch) {
-  b.box(0, 0, -0.115, 10, 7, 0.22, rubber, 0.07);
-  for (const s of [-1, 1]) {
-    b.box(0, 3.43 * s, 0, 10, 0.14, 0.15, steel, 0.035, true);
-    b.box(4.93 * s, 0, 0, 0.14, 6.77, 0.15, steel, 0.035, true);
-    for (const y of [-3.15, 3.15]) screw(b, 4.68 * s, y, 0.016, 0.097);
-    // Two feeds from DB 01 into the break-out panel, one to each end of the ring.
-    b.box(s * 0.94, -0.09, 0.14, 0.42, 1.04, 0.25, steel, 0.03, true);
-    b.box(s * 0.94, -0.09, 0.27, 0.45, 1.03, 0.041, shell, 0.02, true);
-    for (const y of [-0.44, 0.26]) b.box(s * 0.94, y, 0.17, 0.48, 0.11, 0.31, steel, 0.018, true);
-    b.box(1.75 * s, -1.62, 0.13, 0.6, 0.34, 0.26, shell, 0.02, true);
-    for (const x of [1.69, 1.98]) b.box(x * s, -1.62, 0.16, 0.08, 0.42, 0.3, steel, 0.01, true);
-    b.shape(new CylinderGeometry(0.16, 0.16, 0.143, 12).translate(socketX * s, -2.747, 0.164), steel, true);
-  }
-  b.tube(
-    [
-      [-socketX, -2.631, 0.164],
-      [-socketX, -2.888, 0.164],
-      [-3.13, -3.034, 0.164],
-      [-2.947, -3.09, 0.164],
-      [-2.454, -3.09, 0.164],
-      [2.454, -3.09, 0.164],
-      [2.947, -3.09, 0.164],
-      [3.13, -3.034, 0.164],
-      [socketX, -2.888, 0.164],
-      [socketX, -2.631, 0.164]
-    ],
-    0.119,
-    shell,
-    true
+function hingeBar(b: Batch, x: number, y: number, z: number, length: number, finish: string) {
+  b.shape(
+    new CylinderGeometry(0.035, 0.035, length + 0.034, 16).rotateZ(Math.PI / 2).translate(x, y, z),
+    steel,
+    "steel"
   );
-  for (const x of [-2.151, 0, 2.151]) {
-    b.box(x, -3.09, 0.038, 0.169, 0.465, 0.066, steel, 0.024, true);
-    b.shape(new CylinderGeometry(0.14, 0.14, 0.14, 20).rotateZ(Math.PI / 2).translate(x, -3.09, 0.164), steel, true);
+  for (let i = -2; i <= 2; i++) {
+    b.shape(
+      new CylinderGeometry(0.064, 0.064, length / 5 - 0.015, 16)
+        .rotateZ(Math.PI / 2)
+        .translate(x + (i * length) / 5, y, z),
+      i % 2 ? steel : finish,
+      "steel"
+    );
   }
-  b.label(-2.823, -0.09, 0.01, 2.94, 0.231, "SPARKY   /   TRAINING RIG", "#c4d2db");
+}
+
+function warningSymbol(b: Batch, x: number, y: number, z: number) {
+  const outline = polygon([
+    [0, 0.145],
+    [-0.157, -0.112],
+    [0.157, -0.112]
+  ]);
+  b.shape(solid(outline, 0.006, 0).translate(x, y, z), ink);
+  b.shape(
+    solid(outline, 0.006, 0)
+      .scale(0.81, 0.81, 1)
+      .translate(x, y, z + 0.006),
+    yellow
+  );
+  const bolt = polygon([
+    [0.032, 0.081],
+    [-0.047, -0.014],
+    [0.002, -0.006],
+    [-0.019, -0.085],
+    [0.049, 0.019],
+    [0, 0.012]
+  ]);
+  b.shape(solid(bolt, 0.005, 0).translate(x, y, z + 0.012), ink);
+}
+
+function deviceMarkings(b: Batch) {
+  // The two poles on the isolator are mechanically linked.
+  for (const x of [-4.154, -3.986]) {
+    for (const y of [2.172, 2.427]) {
+      b.disc(x, y, 0.872, 0.027, 0.004, ink, false, 12);
+      b.disc(x, y, 0.876, 0.014, 0.005, white, false, 12);
+      b.box(x, y + (y > 2.3 ? 0.046 : -0.046), 0.872, 0.016, 0.068, 0.004, ink);
+    }
+    b.shape(new BoxGeometry(0.018, 0.209, 0.004).rotateZ(0.36).translate(x - 0.034, 2.289, 0.872), ink);
+  }
+  for (let i = 0; i < 4; i++) b.box(-4.178 + i * 0.045, 2.269, 0.872, 0.028, 0.012, 0.004, ink);
+  b.label(-3.45, 2.357, 0.873, 0.877, 0.296, "100 A", ink);
+  b.label(-3.45, 2.098, 0.873, 0.888, 0.184, "DOUBLE POLE", ink);
+  b.label(-2.117, 2.304, 0.873, 0.464, 0.292, "B32", ink);
+  b.label(-2.117, 2.074, 0.873, 0.426, 0.156, "6 kA", white, ink);
+  b.label(-2.34, 0.944, 0.873, 0.886, 0.171, "30 mA  Type A", ink);
+  b.label(-2.34, 0.796, 0.873, 0.873, 0.113, "RCBO  1P + N", rubber);
+  b.label(-3.62, 0.902, 0.873, 1.23, 0.195, "ISOLATOR", ink);
+  for (const [x, w, color] of [
+    [-3.62, 1.357, red],
+    [-2.34, 0.864, blue]
+  ] as const) {
+    b.box(x, 2.554, 0.868, w, 0.037, 0.008, color);
+  }
 }
 
 function enclosure(b: Batch) {
-  b.box(-1.56, 1.72, 0.31, 5.96, 2.82, 0.59, shell, 0.075);
-  b.box(-1.56, 1.72, 0.57, 5.99, 2.86, 0.08, "#76818b", 0.035);
-  b.box(-1.56, 1.72, 0.628, 5.97, 2.84, 0.09, white, 0.041);
-  b.box(-1.56, 3.07, 0.7, 5.94, 0.105, 0.17, shell, 0.035);
+  // Pressed steel can, joint line, returned faceplate and folded rain lip.
+  b.box(-1.56, 1.72, 0.252, 5.927, 2.789, 0.501, shell, 0.046, "paint");
+  b.box(-1.56, 1.72, 0.495, 5.927, 2.79, 0.055, "#6f797f", 0.019, "rubber");
+  b.box(-1.56, 1.72, 0.579, 5.97, 2.84, 0.188, "#eff1f0", 0.041, "paint");
+  b.box(-1.56, 3.096, 0.713, 5.932, 0.074, 0.184, shell, 0.025, "paint");
+  b.box(-1.56, 3.041, 0.714, 5.81, 0.022, 0.133, "#71808b", 0, "steel");
+  for (const x of [-3.875, -2.297]) hingeBar(b, x, 3.078, 0.824, 0.624, "#e1e6e9");
+  for (const s of [-1, 1]) {
+    // Paired knock-outs are visible from the oblique side views.
+    for (const y of [1.567, 2.432]) {
+      const x = -1.56 + s * 2.964;
+      for (const r of [0.136, 0.185])
+        b.shape(new TorusGeometry(r, 0.008, 6, 24).rotateY(Math.PI / 2).translate(x, y, 0.249), "#a9b1b7", "steel");
+    }
+    for (const x of [-3.979, -3.431, -2.883]) {
+      b.shape(
+        new TorusGeometry(0.156, 0.01, 6, 24).rotateX(Math.PI / 2).translate(x, 1.72 + s * 1.394, 0.237),
+        "#9ca9b0",
+        "steel"
+      );
+    }
+  }
   for (const x of [-4.32, 1.2]) {
     screw(b, x, 2.83, 0.676);
     screw(b, x, 0.54, 0.676);
   }
+  warningSymbol(b, -2.846, 2.823, 0.675);
   b.label(-3.63, 2.838, 0.679, 1.04, 0.279, "DB 01", white, ink);
-  b.label(-2.32, 2.838, 0.679, 1.25, 0.222, "230 V~   50 Hz", ink);
+  b.label(-2.173, 2.838, 0.679, 1.031, 0.209, "230 V~   50 Hz", ink);
   b.label(-0.15, 2.838, 0.679, 2.32, 0.216, "TEST TERMINALS", ink);
-  b.box(-3.105, 1.669, 0.694, 2.56, 1.96, 0.071, ink, 0.03);
+  b.box(-3.105, 1.669, 0.685, 2.62, 2.024, 0.061, "#b0bac0", 0.026, "paint");
+  b.box(-3.105, 1.669, 0.694, 2.56, 1.96, 0.071, ink, 0.03, "rubber");
   b.box(-3.62, 1.67, 0.76, 1.438, 1.89, 0.216, "#eeefeb", 0.018);
   b.box(-2.34, 1.67, 0.76, 0.945, 1.89, 0.216, "#eeefeb", 0.018);
   b.box(-2.856, 1.67, 0.764, 0.074, 1.89, 0.2, "#a6adb4", 0.014);
-  b.label(-3.601, 0.522, 0.679, 1.169, 0.265, "MAIN", white, "#bd211b");
-  b.label(-2.34, 0.522, 0.679, 1.015, 0.265, "RING", white, ink);
-  b.label(-3.62, 2.33, 0.87, 1.22, 0.305, "100 A", ink);
-  b.label(-3.62, 2.074, 0.87, 1.28, 0.177, "DOUBLE POLE", ink);
-  b.label(-2.117, 2.304, 0.87, 0.471, 0.292, "B32", ink);
-  b.label(-2.117, 2.074, 0.87, 0.454, 0.141, "6 kA", white, ink);
-  b.label(-2.34, 0.885, 0.87, 0.888, 0.193, "30 mA  Type A", ink);
-  b.label(-3.62, 0.885, 0.87, 1.32, 0.18, "ISOLATOR", ink);
+  b.box(-3.048, 0.514, 0.678, 2.297, 0.302, 0.033, steel, 0.012, "steel");
+  b.label(-3.611, 0.517, 0.697, 1.094, 0.252, "MAIN", white, "#bd211b");
+  b.label(-2.505, 0.517, 0.697, 1.085, 0.252, "01  RING", white, ink);
+  deviceMarkings(b);
   for (const [x, width] of [
     [-2.34, 0.67],
     [-3.62, 1.12]
   ]) {
     b.box(x, 1.5, 0.874, width, 0.889, 0.039, "#9eaaaf", 0.012);
+    for (const s of [-1, 1]) {
+      b.box(x + s * (width / 2 + 0.027), 1.5, 0.892, 0.072, 0.901, 0.108, "#dadcd8", 0.025);
+      b.box(x + s * (width / 2 + 0.027), 1.823, 0.949, 0.039, 0.128, 0.012, "#a72e20");
+      b.box(x + s * (width / 2 + 0.027), 1.177, 0.949, 0.039, 0.128, 0.012, "#197957");
+    }
     b.box(x, 1.5, 0.899, width - 0.088, 0.811, 0.034, ink, 0.014);
     b.label(x, 1.278, 0.921, width - 0.12, 0.23, "I ON", white, "#af3024");
     b.label(x, 1.71, 0.921, width - 0.12, 0.23, "O OFF", white, "#13774f");
   }
-  b.disc(-2.57, 2.27, 0.881, 0.221, 0.08, rubber);
-  b.box(-0.1, 1.67, 0.706, 2.75, 1.96, 0.077, "#99a6af", 0.035);
-  b.box(-0.1, 1.67, 0.753, 2.704, 1.914, 0.08, ink, 0.031);
-  b.label(-0.1, 0.982, 0.8, 2.426, 0.19, "4 mm   •   SHROUDED", shell);
+  b.disc(-2.57, 2.27, 0.881, 0.221, 0.079, rubber, "rubber");
+  b.shape(new TorusGeometry(0.209, 0.017, 8, 32).translate(-2.57, 2.27, 0.919), steel, "steel");
+  b.box(-0.1, 1.67, 0.706, 2.767, 1.987, 0.077, "#99a6af", 0.035, "steel");
+  b.box(-0.1, 1.67, 0.753, 2.704, 1.914, 0.08, ink, 0.031, "paint");
+  for (const x of [-1.291, 1.091]) screw(b, x, 0.893, 0.796, 0.053);
+  b.label(-0.1, 0.982, 0.8, 2.121, 0.19, "4 mm   •   SHROUDED", shell);
+  b.box(-0.1, 2.381, 0.794, 2.532, 0.368, 0.009, "#667784", 0, "steel");
+  b.label(-0.127, 0.506, 0.68, 2.224, 0.151, "SINGLE PHASE   /   TN-C-S", ink);
 }
 
 function lever(b: Batch, main: boolean) {
   const w = main ? 1.154 : 0.734;
   const colour = main ? red : rubber;
-  b.box(0, 0, -0.073, w - 0.201, 0.285, 0.27, colour, 0.045);
-  b.box(0, 0, 0.04, w, 0.341, 0.168, colour, 0.046);
-  for (const y of [-0.08, 0, 0.08]) {
-    b.box(0, y, 0.132, w - 0.111, 0.033, 0.022, main ? "#fa6450" : "#647079", 0.009);
+  const stems = main ? [-0.287, 0.287] : [0];
+  for (const x of stems) {
+    b.box(x, 0, -0.073, main ? 0.418 : 0.531, 0.285, 0.27, colour, 0.045);
   }
+  b.box(0, 0, 0.04, w, 0.341, 0.168, colour, 0.049);
+  for (const y of [-0.099, -0.033, 0.033, 0.099])
+    b.box(0, y, 0.126, w - 0.161, 0.032, 0.04, main ? "#f24832" : "#48555e", 0.014);
+  for (const side of [-1, 1]) b.box((w / 2 - 0.059) * side, 0, 0.101, 0.043, 0.292, 0.067, colour, 0.016);
 }
 
 function lockClamp(b: Batch) {
   b.box(-3.62, 1.569, 1.065, 0.451, 0.49, 0.292, "#f14527", 0.049);
-  b.box(-3.62, 1.415, 1.199, 0.186, 0.326, 0.105, rubber, 0.035);
-  screw(b, -3.62, 1.7, 1.217);
+  for (const s of [-1, 1]) {
+    b.box(-3.62 + s * 0.19, 1.35, 1.146, 0.112, 0.408, 0.174, red, 0.033);
+    b.box(-3.62 + s * 0.19, 1.166, 1.094, 0.105, 0.074, 0.233, ink, 0.021, "rubber");
+  }
+  b.box(-3.62, 1.413, 1.199, 0.186, 0.296, 0.105, rubber, 0.025, "steel");
+  b.disc(-3.62, 1.685, 1.209, 0.122, 0.04, "#932614");
+  screw(b, -3.62, 1.685, 1.232, 0.084);
 }
 
 function shackle(b: Batch) {
-  b.shape(new CylinderGeometry(0.049, 0.049, 0.36, 12).translate(-3.819, 0.821, 1.301), "#f6f9fa", true);
+  b.shape(new CylinderGeometry(0.049, 0.049, 0.36, 12).translate(-3.819, 0.821, 1.301), "#f6f9fa", "steel");
   b.tube(
     [
       [-3.819, 1, 1.301],
@@ -195,122 +210,99 @@ function shackle(b: Batch) {
     ],
     0.049,
     "#f6f9fa",
-    true
+    "steel"
   );
 }
 
 function padlock(b: Batch) {
   b.box(-3.62, 0.796, 1.285, 0.675, 0.713, 0.26, red, 0.062);
-  b.label(-3.62, 0.86, 1.419, 0.578, 0.159, "LOCKED", ink, white);
-  b.box(-3.62, 0.659, 1.42, 0.469, 0.059, 0.012, white);
+  b.box(-3.62, 1.096, 1.285, 0.676, 0.111, 0.267, "#b52014", 0.037);
+  for (const s of [-1, 1]) {
+    b.shape(new CylinderGeometry(0.074, 0.083, 0.044, 16).translate(-3.62 + s * 0.199, 1.149, 1.301), ink, "rubber");
+    for (let i = 0; i < 7; i++)
+      b.box(-3.62 + s * 0.334, 0.576 + i * 0.063, 1.285, 0.039, 0.028, 0.176, "#c22416", 0.012);
+  }
+  b.label(-3.62, 0.887, 1.419, 0.529, 0.19, "LOCKED", ink, white);
+  b.label(-3.62, 0.731, 1.419, 0.529, 0.112, "OUT OF SERVICE", white, "#891d16");
+  b.label(-3.62, 0.605, 1.419, 0.519, 0.133, "01", white);
+  b.shape(new CylinderGeometry(0.097, 0.098, 0.024, 16).translate(-3.62, 0.441, 1.288), "#e1bb65", "brass");
+  b.box(-3.62, 0.427, 1.288, 0.122, 0.009, 0.026, ink);
 }
 
 function warningTag(b: Batch) {
   b.tube(
     [
-      [-0.21, 0.42, -0.117],
-      [-0.142, 0.55, -0.008],
-      [0, 0.371, 0.011]
+      [-0.271, 0.557, -0.202],
+      [-0.263, 0.481, -0.09],
+      [-0.112, 0.398, -0.064],
+      [0, 0.425, -0.017],
+      [0, 0.447, 0.047],
+      [-0.152, 0.54, 0.05],
+      [-0.274, 0.568, -0.099],
+      [-0.269, 0.548, -0.204]
     ],
-    0.023,
-    ink
+    0.017,
+    ink,
+    "vinyl"
   );
-  b.box(0, 0, 0, 0.86, 1.16, 0.031, white, 0.015);
-  b.disc(0, 0.437, 0.014, 0.078, 0.022, steel, true);
-  b.disc(0, 0.437, 0.026, 0.048, 0.008, ink);
+  const stock = polygon([
+    [-0.422, -0.572],
+    [0.422, -0.572],
+    [0.422, 0.401],
+    [0.251, 0.572],
+    [-0.251, 0.572],
+    [-0.422, 0.401]
+  ]);
+  const punched = new Path();
+  punched.absarc(0, 0.437, 0.064, 0, Math.PI * 2, true);
+  stock.holes.push(punched);
+  b.shape(solid(stock, 0.026, 0.007).translate(0, 0, -0.013), white, "paint");
+  b.shape(new TorusGeometry(0.068, 0.017, 8, 22).translate(0, 0.437, 0.012), steel, "steel");
   b.label(0, 0.22, 0.019, 0.794, 0.24, "DANGER", white, "#d51d14");
-  b.label(0, -0.038, 0.019, 0.793, 0.207, "DO NOT", red);
-  b.label(0, -0.235, 0.019, 0.788, 0.194, "SWITCH ON", ink);
-  b.box(0, -0.451, 0.019, 0.79, 0.118, 0.007, red);
-}
-
-function outlet(b: Batch, x: number, id: string) {
-  b.box(x, -1.62, 0.203, 2.225, 2.166, 0.389, "#c5cacf", 0.084);
-  b.box(x, -1.62, 0.394, 2.24, 2.18, 0.062, "#6a7886", 0.028);
-  b.box(x, -1.62, 0.484, 2.301, 2.238, 0.181, white, 0.086);
-  for (const s of [-1, 1]) screw(b, x + s * 0.982, -1.62, 0.575);
-  b.label(x - 0.733, -0.913, 0.581, 0.497, 0.459, id, white, "#164f86");
-  b.label(x - 0.037, -0.877, 0.581, 0.764, 0.249, "13 A", ink);
-  b.box(x + 0.706, -0.918, 0.589, 0.532, 0.662, 0.092, "#85909a", 0.038);
-  b.box(x + 0.706, -0.918, 0.619, 0.471, 0.612, 0.091, ink, 0.024);
-  // Plug body and grip of a three-jack BS 1363 socket test adaptor.
-  b.box(x, -1.903, 0.686, 1.387, 1.19, 0.224, ink, 0.09);
-  b.box(x, -1.903, 0.812, 1.644, 1.384, 0.147, yellow, 0.071);
-  b.box(x, -1.903, 0.89, 1.58, 1.336, 0.188, rubber, 0.084);
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 3; i++) {
-      b.box(x + s * 0.614, -1.44 - i * 0.077, 0.99, 0.149, 0.036, 0.02, ink, 0.009);
-    }
-  }
+  b.label(0, -0.011, 0.019, 0.793, 0.211, "DO NOT", red);
+  b.label(0, -0.211, 0.019, 0.788, 0.194, "SWITCH ON", ink);
+  b.label(-0.235, -0.371, 0.019, 0.315, 0.09, "SIGNED", rubber);
+  b.box(0, -0.438, 0.017, 0.762, 0.008, 0.005, ink);
+  b.tube(
+    [
+      [-0.058, -0.381, 0.021],
+      [0.122, -0.315, 0.021],
+      [0.062, -0.418, 0.021],
+      [0.161, -0.37, 0.021],
+      [0.187, -0.394, 0.021],
+      [0.261, -0.319, 0.021],
+      [0.228, -0.409, 0.021],
+      [0.365, -0.369, 0.021]
+    ],
+    0.005,
+    "#174176"
+  );
+  for (let i = 0; i < 10; i++)
+    b.shape(new BoxGeometry(0.043, 0.087, 0.005).rotateZ(-0.506).translate(-0.351 + i * 0.078, -0.512, 0.017), red);
 }
 
 function rocker(b: Batch, on: boolean) {
   b.box(0, 0, 0, 0.419, 0.551, 0.156, white, 0.049);
+  b.box(0, on ? 0.146 : -0.146, 0.073, 0.31, 0.079, 0.015, "#848588", 0.006);
   b.box(0, on ? 0.146 : -0.146, 0.076, 0.286, 0.054, 0.014, on ? red : ink, 0.006);
+  for (const dx of [-0.192, 0.192]) b.box(dx, 0, -0.018, 0.033, 0.408, 0.122, shell, 0.014);
   b.label(0, on ? -0.082 : 0.082, 0.083, 0.348, 0.162, on ? "ON" : "OFF", ink);
-}
-
-function bonding(b: Batch) {
-  const copper = "#dc8652";
-  const pipe = (y: number, r: number, h: number, colour: string) =>
-    b.shape(new CylinderGeometry(r, r, h, 32).translate(4.05, y, 0.274), colour, true);
-  pipe(1.676, 0.181, 2.764, copper);
-  for (const y of [0.514, 2.834]) {
-    b.box(4.05, y, 0.068, 1.074, 0.296, 0.121, steel, 0.03, true);
-    pipe(y, 0.221, 0.248, steel);
-    pipe(y - 0.096, 0.234, 0.022, white);
-    pipe(y + 0.096, 0.234, 0.022, white);
-    for (const x of [3.641, 4.459]) screw(b, x, y, 0.131);
-  }
-  pipe(1.632, 0.215, 0.444, "#a9b8c7");
-  b.box(3.883, 1.63, 0.438, 0.929, 0.49, 0.13, "#ced3da", 0.042, true);
-  screw(b, 3.608, 1.631, 0.507, 0.092);
-  b.box(2.251, 1.61, 0.15, 1.325, 0.939, 0.291, ink, 0.039);
-  b.box(2.251, 1.61, 0.33, 1.227, 0.503, 0.178, "#ecbe5a", 0.026, true);
-  for (const x of [1.813, 2.689]) {
-    b.disc(x, 1.61, 0.45, 0.148, 0.098, "#bd8f40", true, 6);
-    screw(b, x, 1.61, 0.501, 0.097);
-  }
-
-  // Longitudinal green/yellow sleeving follows the route round the gland.
-  const run: Position[] = [
-    [1.34, 1.014, 0.236],
-    [1.638, 0.925, 0.213],
-    [1.803, 1.078, 0.213],
-    [1.813, 1.374, 0.267]
-  ];
-  const earth: Position[] = [
-    [2.689, 1.383, 0.286],
-    [2.712, 1.032, 0.273],
-    [2.94, 0.837, 0.227],
-    [3.192, 0.916, 0.264],
-    [3.311, 1.516, 0.357],
-    [3.592, 1.601, 0.444]
-  ];
-  for (const route of [run, earth]) {
-    b.tube(route, 0.088, green);
-    b.tube(
-      route.map(([x, y, z]) => [x, y, z + 0.054]),
-      0.046,
-      "#ffdf22"
-    );
-  }
-  b.label(2.251, 2.379, 0.013, 1.153, 0.352, "MET", ink, "#e0e9ec");
-  b.label(2.689, 2.897, 0.013, 1.882, 0.199, "MAIN EARTHING", shell);
-  b.box(4.05, 2.211, 0.512, 1.354, 0.444, 0.05, "#ecefe9", 0.014, true);
-  b.label(4.05, 2.299, 0.542, 1.269, 0.188, "SAFETY ELECTRICAL", ink);
-  b.label(4.05, 2.122, 0.542, 1.269, 0.174, "CONNECTION • DO NOT REMOVE", ink);
-  b.label(4.05, 0.997, 0.468, 1.139, 0.252, "WATER", white, "#134881");
 }
 
 // Every pick coordinate comes from the same construction as its visible contact.
 function post(b: Batch, x: number, y: number, z: number, colour: string, r = 0.26): Position {
-  b.disc(x, y, z, r * 1.09, 0.034, "#111820", false, 8);
+  // Retaining nut and panel gasket are stationary while leads move in and out.
+  b.disc(x, y, z, r * 1.133, 0.021, "#070d12", "rubber", 24);
+  b.disc(x, y, z + 0.012, r * 1.107, 0.014, "#414956", "steel", 8);
+  b.disc(x, y, z + 0.019, r * 0.771, 0.009, "#10151d", "rubber", 24);
   // Revolve a hollow, rolled shroud. The probe tip sinks into the brass
   // contact at the bottom of the well.
   const rim = new LatheGeometry(
     [
       new Vector2(r, 0.01),
+      new Vector2(r, 0.037),
+      new Vector2(r * 0.948, 0.047),
+      new Vector2(r * 0.948, 0.057),
       new Vector2(r, 0.076),
       new Vector2(r * 0.958, 0.102),
       new Vector2(r * 0.884, 0.114),
@@ -320,8 +312,10 @@ function post(b: Batch, x: number, y: number, z: number, colour: string, r = 0.2
     ],
     28
   );
-  b.shape(rim.rotateX(Math.PI / 2).translate(x, y, z), colour);
-  b.disc(x, y, z + 0.021, r * 0.399, 0.01, "#dfb252", true);
+  b.shape(rim.rotateX(Math.PI / 2).translate(x, y, z), colour, "vinyl");
+  if (colour === green)
+    b.shape(new TorusGeometry(r * 0.97, 0.007, 5, 28).translate(x, y, z + 0.05), "#fff430", "vinyl");
+  b.disc(x, y, z + 0.021, r * 0.399, 0.01, "#dfb252", "brass");
   b.disc(x, y, z + 0.028, r * 0.25, 0.005, "#080e13");
   return [x, y, z + 0.031];
 }
@@ -334,20 +328,25 @@ function jumper(b: Batch, points: Record<string, Position>, other: "N" | "E", le
     [left, y],
     [right, opposite]
   ]) {
-    b.disc(x, cy, z + 0.09, 0.139, 0.27, colour);
-    b.disc(x, cy, z + 0.23, 0.109, 0.041, ink);
+    b.disc(x, cy, z + 0.09, 0.139, 0.235, colour, "vinyl");
+    b.disc(x, cy, z + 0.124, 0.182, 0.054, colour, "vinyl");
+    b.disc(x, cy, z + 0.242, 0.104, 0.123, ink, "rubber");
+    for (let i = 0; i < 3; i++) b.disc(x, cy, z + 0.171 + i * 0.034, 0.148 - i * 0.013, 0.022, colour, "vinyl");
   }
   const crest = leg === 1 ? 1.18 : 1.366;
   b.tube(
     [
-      [left, y, z + 0.208],
+      [left, y, z + 0.285],
+      [left + 0.024, y, z + 0.36],
       [left + 0.141, y * 0.85 + opposite * 0.15, crest],
       [(left + right) / 2, (y + opposite) / 2, crest + 0.024],
       [right - 0.141, opposite * 0.85 + y * 0.15, crest],
-      [right, opposite, z + 0.208]
+      [right - 0.024, opposite, z + 0.36],
+      [right, opposite, z + 0.285]
     ],
     0.051,
-    colour
+    colour,
+    "vinyl"
   );
 }
 
@@ -372,7 +371,7 @@ export function createBoard() {
     return model;
   }
 
-  group.add(backplate());
+  group.add(plateShading(), cableWindows());
   piece((b) => {
     chassis(b);
     enclosure(b);
@@ -398,8 +397,13 @@ export function createBoard() {
       points[id + "L"] = post(b, x + 0.419, -2.217, 0.991, colours.L, 0.235);
     }
 
-    b.box(0, -1.637, 0.305, 3.254, 2.348, 0.589, shell, 0.103);
-    b.box(0, -1.637, 0.564, 3.129, 2.224, 0.159, rubber, 0.077);
+    // Lipped ring enclosure with a separate gasket, hinge and removable front.
+    b.box(0, -1.637, 0.221, 3.211, 2.311, 0.433, shell, 0.074, "paint");
+    b.box(0, -1.637, 0.435, 3.228, 2.318, 0.053, ink, 0.021, "rubber");
+    b.box(0, -1.637, 0.526, 3.254, 2.348, 0.147, white, 0.055, "paint");
+    b.box(0, -1.637, 0.564, 3.129, 2.224, 0.159, rubber, 0.077, "rubber");
+    for (const x of [-0.976, 0.976]) hingeBar(b, x, -0.523, 0.749, 0.658, steel);
+    b.box(0, -1.674, 0.645, 2.913, 0.012, 0.005, "#83949c");
     for (const x of [-1.374, 1.374]) {
       for (const y of [-0.721, -2.559]) screw(b, x, y, 0.648, 0.06);
     }
@@ -408,6 +412,7 @@ export function createBoard() {
   const rcbo = piece((b) => lever(b, false));
   const trip = piece((b) => {
     b.disc(-2.57, 2.27, 0.934, 0.191, 0.1, yellow);
+    b.shape(new TorusGeometry(0.167, 0.012, 7, 24).translate(-2.57, 2.27, 0.98), "#f9d060");
     b.label(-2.57, 2.27, 0.987, 0.29, 0.326, "T", ink);
   });
   const switches = (["a", "b"] as const).flatMap((id) =>
@@ -426,7 +431,14 @@ export function createBoard() {
   const supply = piece((b) => b.label(-0.1, 2.38, 0.801, 2.47, 0.318, "SUPPLY  •  LIVE", white, "#c31a0e"));
   const output = piece((b) => b.label(-0.1, 2.38, 0.801, 2.47, 0.318, "MAIN SWITCH OUT", ink, shell));
   const lid = piece((b) => {
-    b.box(0, -1.637, 0.657, 3.093, 2.188, 0.167, ink, 0.074);
+    b.box(0, -1.637, 0.657, 3.093, 2.188, 0.167, ink, 0.074, "paint");
+    for (const x of [-1.378, 1.378]) {
+      for (const y of [-0.731, -2.515]) screw(b, x, y, 0.744, 0.051);
+      b.box(x, -0.943, 0.743, 0.012, 0.176, 0.009, steel);
+    }
+    b.box(0, -2.706, 0.756, 0.593, 0.187, 0.128, "#3c4650", 0.029, "rubber");
+    for (const y of [-2.745, -2.704, -2.663]) b.box(0, y, 0.824, 0.464, 0.019, 0.021, "#90989d", 0.009, "steel");
+    b.box(0, -2.18, 0.74, 2.572, 0.293, 0.012, "#88969b", 0.005, "steel");
     b.label(0, -0.841, 0.748, 2.36, 0.3, "01   RING FINAL", white);
     b.label(0, -2.441, 0.748, 2.373, 0.23, "2.5 mm²   /   1.5 mm² CPC", shell);
     poles.forEach((pole, i) => {
@@ -474,7 +486,7 @@ export function createBoard() {
     rcbo.position.set(-2.34, 1.279 + rcboOn * 0.431, 1.058 + rcboOn * (1 - rcboOn) * 0.19);
     for (const { id, model, on } of switches) {
       const tilt = progress(previous[id], state[id], 0.18, 0.76);
-      model.visible = on === (tilt >= 0.5);
+      model.visible = on === tilt >= 0.5;
       model.rotation.x = 0.58 * tilt - 0.29;
     }
 
@@ -503,7 +515,7 @@ export function createBoard() {
     const removingLinks = previous.link !== "none" && !state.split;
     const open = progress(previous.split, state.split, removingLinks ? 0.38 : 0);
     hinge.visible = open < 1;
-    hinge.rotation.x = -Math.PI / 2 * open;
+    hinge.rotation.x = (-Math.PI / 2) * open;
     split.visible = open > 0.21;
     for (const { link, leg, model } of links) {
       const fitted = (s: BoardState) => s.split && s.link === link && (leg === 1 || !s.halfLink);

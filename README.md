@@ -24,6 +24,8 @@ The exercise covers a new two-outlet ring final on an existing single-phase TN-C
 
 The simulator covers safe isolation and proving dead, inspection, bonding, ring continuity, insulation, polarity, source checks, automatic disconnection, RCBO operation and simulated handover. The simulator uses guarded test ports and instructor-controlled preparation. The readings and equipment are illustrative. The job log has no certification status. Other supply arrangements, special locations and actual electrical work require a separate assessment.
 
+The 3D equipment, tool case and lighting are generated locally. The practice session and **Show me** use the same model and contact positions. The bench tests check the probe tips, cable attachments, readout visibility and restoration after playback in both layouts.
+
 The exercise in [src/practice](src/practice) is shared by the lazy-loaded web page and the offline iOS view. The web client caches the 3D assets after first use. XcodeGen runs [the offline bundler](scripts/build-ios-practice.ts) to regenerate `ios/.build/practice.html` during project generation. The iOS version has no runtime network dependency. Run `bun run test src/practice` for the workflow, fault, circuit and mesh tests.
 
 ## Run locally

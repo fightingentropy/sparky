@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { DemoCue } from "./demo";
 
-type Point = { x: number; y: number };
+type Point = { x: number; y: number; clearanceX?: number; clearanceY?: number };
 type PlayerProps = {
   cues: DemoCue[];
   canvas: RefObject<HTMLCanvasElement | null>;
@@ -9,7 +9,7 @@ type PlayerProps = {
   close: () => void;
 };
 
-function reducedMotion() {
+export function reducedMotion() {
   return (
     document.documentElement.classList.contains("reduce-motion") ||
     window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -27,19 +27,21 @@ function positionBubble(bubble: HTMLDivElement, canvas: HTMLCanvasElement, point
     bh = bubble.offsetHeight;
   const gap = Math.min(56, Math.max(32, h * 0.09));
   const { x, y } = point;
+  const dx = Math.max(gap, point.clearanceX ?? 0);
+  const dy = Math.max(gap, point.clearanceY ?? 0);
   const clamp = (v: number, max: number) => Math.max(10, Math.min(max - 10, v));
   let left: number, top: number, side: string, tail: number;
-  const verticalRoom = Math.max(y, h - y) - bh;
-  const horizontalRoom = Math.max(x, w - x) - bw;
-  if (verticalRoom >= gap + 10 || verticalRoom >= horizontalRoom) {
-    const above = y >= bh + gap + 10 || y > h / 2;
+  const verticalRoom = Math.max(y, h - y) - bh - dy;
+  const horizontalRoom = Math.max(x, w - x) - bw - dx;
+  if (verticalRoom >= 10 || verticalRoom >= horizontalRoom) {
+    const above = y >= bh + dy + 10 || y > h / 2;
     left = clamp(x - bw / 2, w - bw);
-    top = clamp(above ? y - gap - bh : y + gap, h - bh);
+    top = clamp(above ? y - dy - bh : y + dy, h - bh);
     side = above ? "bottom" : "top";
     tail = clamp(x - left - 10, bw - 20) + 10;
   } else {
     const before = x > w / 2;
-    left = clamp(before ? x - gap - bw : x + gap, w - bw);
+    left = clamp(before ? x - dx - bw : x + dx, w - bw);
     top = clamp(y - bh / 2, h - bh);
     side = before ? "right" : "left";
     tail = clamp(y - top - 10, bh - 20) + 10;

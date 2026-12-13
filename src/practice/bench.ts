@@ -1,124 +1,32 @@
 import {
-  CatmullRomCurve3,
-  CylinderGeometry,
-  DirectionalLight,
   Group,
-  HemisphereLight,
   MathUtils,
   Mesh,
   MeshBasicMaterial,
-  MeshStandardMaterial,
   PCFShadowMap,
   PerspectiveCamera,
   Plane,
-  PlaneGeometry,
   Raycaster,
   RingGeometry,
   Scene,
-  ShadowMaterial,
-  TubeGeometry,
   Vector2,
   Vector3,
+  type Material,
+  type Texture,
   WebGLRenderer
 } from "three";
+import { installWorkshop } from "./workshop";
 import { createBoard } from "./board";
 import { demoFrame, demoTiming, type DemoCue } from "./demo";
 import { createInstruments } from "./instruments";
 import { available, connected, display, tripped, type Command, type Session } from "./engine";
 import { boardAt, mftStart, modes, steps, type Lead, type Terminal } from "./lesson";
-import { createParts, type Position } from "./parts";
+import type { Position } from "./parts";
+import { cableMesh, probe, side } from "./probes";
 
 const leads: Lead[] = ["black", "red"];
 const up = new Vector3(0, 1, 0);
-const side = (lead: Lead) => (lead === "red" ? 1 : -1);
 const vec = (p: Position) => new Vector3(...p);
-
-// Keep the tube's topology and GPU buffers while the cable flexes. Only its
-// centreline, vertex positions and normals change during a drag or a replay.
-function cableMesh(colour: string, segments: number, radius: number) {
-  const geometry = new TubeGeometry(undefined, segments, radius, 10);
-  const mesh = new Mesh(geometry, new MeshStandardMaterial({ color: colour, roughness: 0.46 }));
-  const { position, normal } = geometry.attributes;
-  const section = Array.from({ length: 11 }, (_, i) => [-Math.cos((i * Math.PI) / 5), Math.sin((i * Math.PI) / 5)]);
-  const centre = new Vector3(),
-    n = new Vector3();
-  function bend(path: Vector3[]) {
-    const curve = new CatmullRomCurve3(path);
-    const frames = curve.computeFrenetFrames(segments, false);
-    let vertex = 0;
-    for (let i = 0; i <= segments; i++) {
-      curve.getPointAt(i / segments, centre);
-      for (const [x, y] of section) {
-        n.copy(frames.normals[i]).multiplyScalar(x).addScaledVector(frames.binormals[i], y);
-        normal.setXYZ(vertex, n.x, n.y, n.z);
-        n.multiplyScalar(radius).add(centre);
-        position.setXYZ(vertex++, n.x, n.y, n.z);
-      }
-    }
-    normal.needsUpdate = position.needsUpdate = true;
-    geometry.boundingSphere = null;
-  }
-  return { mesh, bend };
-}
-
-function probe(lead: Lead) {
-  const ink = "#14191f";
-  const colour = lead === "red" ? "#e32726" : "#303843";
-  const parts = createParts().batch();
-  // Local +Y runs from the exposed tip to the cable strain relief.
-  function section(y: number, len: number, bottom: number, top: number, tint: string, metal = false) {
-    parts.shape(new CylinderGeometry(top, bottom, len, 24).translate(0, y + len / 2, 0), tint, metal);
-  }
-  section(0, 0.115, 0.024, 0.034, "#dadbdb", true);
-  section(0.115, 0.47, 0.046, 0.085, colour);
-  section(0.585, 0.19, 0.085, 0.135, colour);
-  section(0.775, 0.1, 0.233, 0.23, ink);
-  section(0.875, 0.08, 0.22, 0.166, colour);
-  section(0.955, 0.95, 0.154, 0.131, colour);
-  for (let i = 0; i < 6; i++) section(1.13 + i * 0.109, 0.048, 0.16, 0.16, ink);
-  section(1.905, 0.12, 0.13, 0.083, ink);
-  section(2.025, 0.26, 0.081, 0.06, colour);
-  const grip = parts.finish();
-  const { mesh: cable, bend } = cableMesh(lead === "red" ? "#dc1e21" : "#141920", 42, 0.048);
-  cable.castShadow = true;
-  const tail = new Vector3();
-  const lastJack = new Vector3(),
-    lastAxis = new Vector3();
-  let lastParked = -1;
-  function pose(tip: Vector3, axis: Vector3, jack: Vector3, parked: number) {
-    if (grip.position.equals(tip) && lastAxis.equals(axis) && lastJack.equals(jack) && lastParked === parked) return;
-    lastAxis.copy(axis);
-    lastJack.copy(jack);
-    lastParked = parked;
-    grip.position.copy(tip);
-    const direction = axis.clone().normalize();
-    grip.quaternion.setFromUnitVectors(up, direction);
-    tail.copy(tip).addScaledVector(direction, 2.285);
-    const sag = Math.min(1.35, 0.3 + tail.distanceTo(jack) * 0.16);
-    // Blend continuously from a loop around the case to the hanging lead.
-    const dir = side(lead);
-    const exit = jack.clone().add(new Vector3(dir * 0.94, 0.6, 0.92));
-    const relief = tail.clone().addScaledVector(direction, 0.42);
-    const low = jack
-      .clone()
-      .lerp(tail, 0.58)
-      .add(new Vector3(dir * 0.74, -sag, 0.36));
-    bend([
-      jack,
-      jack.clone().add(new Vector3(dir * 0.12, 0.3, 0.48)),
-      exit,
-      exit
-        .clone()
-        .lerp(low, 0.55)
-        .lerp(new Vector3(tail.x - dir * 0.12, jack.y + 0.98, 1.85), parked),
-      low.clone().lerp(new Vector3(tail.x + dir * 0.49, jack.y - 0.47, 1.35), parked),
-      low.lerp(relief, 0.45).lerp(tail.clone().add(new Vector3(dir * 0.4, -0.46, 0.22)), parked),
-      relief,
-      tail
-    ]);
-  }
-  return { grip, cable, tail, pose };
-}
 
 function halo(colour: string) {
   const ring = new Mesh(
@@ -138,40 +46,29 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
   const camera = new PerspectiveCamera(29, 1, 0.1, 120);
   const board = createBoard();
   const kit = createInstruments();
-  const probes = { red: probe("red"), black: probe("black") };
+  const probes = { red: probe("red", kit.group.position), black: probe("black", kit.group.position) };
   const guides = [halo("#74ffb7"), halo("#74ffb7")];
+  guides[0].name = "demo-guide";
   const hover = halo("#ffce5c");
   const { mesh: patch, bend: bendPatch } = cableMesh("#ffb12b", 18, 0.055);
   patch.visible = false;
   scene.add(patch);
-  const lamp = new DirectionalLight(0xfff6ea, 2.18);
-  lamp.position.set(-6, 8, 16);
-  lamp.castShadow = true;
-  lamp.shadow.mapSize.set(1024, 1024);
-  Object.assign(lamp.shadow.camera, { left: -12, right: 12, top: 10, bottom: -10, near: 1, far: 45 });
-  lamp.shadow.camera.updateProjectionMatrix();
-  lamp.shadow.normalBias = 0.016;
-  lamp.shadow.bias = -0.00025;
-  lamp.shadow.radius = 3;
-  const rim = new DirectionalLight(0xd2e6ff, 0.72);
-  rim.position.set(7, 2, 4);
-  const floor = new Mesh(new PlaneGeometry(50, 50), new ShadowMaterial({ opacity: 0.36 }));
-  floor.position.z = -0.25;
-  floor.receiveShadow = true;
-  scene.add(board.group, kit.group, lamp, rim, new HemisphereLight(0xf4f8ff, 0xd8e2ef, 1.55), floor, ...guides, hover);
-  for (const lead of leads) scene.add(probes[lead].grip, probes[lead].cable);
+  const lighting = installWorkshop(scene, kit.group);
+  scene.add(board.group, kit.group, ...guides, hover);
+  for (const lead of leads) scene.add(probes[lead].grip, probes[lead].cable, probes[lead].plug);
 
   let width = 1,
     height = 1,
     wide = false,
     view: View = "all",
     zoom = 1,
-    azimuth = 0.075,
-    elevation = 0.115;
+    azimuth = 0.103,
+    elevation = 0.15;
   let current: Session,
     testing = false,
     hints = true;
   let frame = 0;
+  let mechanism: ((time: number) => boolean) | undefined;
   const pointers = new Map<number, Vector2>();
   const points = new Map<Terminal, Vector3>();
   const controls = new Map<string, Vector3>();
@@ -192,20 +89,24 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
   // a continuous WebGL animation loop or a second copy of the scene.
   function draw() {
     if (!frame && !disposed)
-      frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame((now) => {
         frame = 0;
+        if (mechanism) {
+          if (mechanism(now)) draw();
+          else mechanism = undefined;
+        }
         renderer.render(scene, camera);
       });
   }
 
   function cameraPosition() {
-    let span = wide ? [20.5, 8.65] : [11.05, 12.55];
+    let span = wide ? [22.05, 9.52] : [11.25, 13.04];
     const target = new Vector3(0, 0, 0.65);
     if (view !== "all") {
       const tester = view === "tester";
       target.copy(tester ? kit.group.position : board.group.position);
       target.z += 0.6;
-      span = tester ? [10.2, 5.85] : [10.75, 7.65];
+      span = tester ? [10.94, 5.85] : [10.75, 7.65];
     }
     const distance =
       Math.max(span[1], span[0] / camera.aspect) / (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)) * zoom);
@@ -222,8 +123,8 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
   function focus(next: View) {
     if (demo) return;
     view = next;
-    azimuth = next === "all" ? 0.075 : 0;
-    elevation = next === "all" ? 0.115 : 0;
+    azimuth = next === "all" ? 0.103 : 0;
+    elevation = next === "all" ? 0.15 : 0;
     zoom = 1;
     pan.set(0, 0, 0);
     cameraPosition();
@@ -297,7 +198,18 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
     const dir = side(lead);
     if (session.shorted)
       return { tip: world(kit.group, [0, 2.74, 1.93]), axis: new Vector3(dir * 0.95, 0.14, 0.2), parked: 0 };
-    if (id) return { tip: contact(id), axis: new Vector3(dir * 0.34, -0.47, 0.89), parked: 0 };
+    if (id) {
+      // Splay out from the pair, even when the user swaps the lead colours.
+      // Anticipate the second point so the first handle is already clear.
+      const tip = contact(id);
+      const step = steps[session.index];
+      const mate =
+        session[lead === "red" ? "black" : "red"] ??
+        (step?.kind === "read" && step.pair.includes(id) ? step.pair.find((p) => p !== id) : undefined);
+      const separation = mate ? tip.x - contact(mate).x : 0;
+      const outward = Math.abs(separation) > 0.12 ? Math.sign(separation) : dir;
+      return { tip, axis: new Vector3(outward * 0.33, -0.47, 0.89), parked: 0 };
+    }
     return { tip: world(kit.group, [dir * 4.39, 1, 0.82]), axis: new Vector3(dir * 0.045, -1, 0.05), parked: 1 };
   }
 
@@ -319,11 +231,65 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
     bendPatch([a, centre, end]);
   }
 
+  function probeMotion(before: Session, after: Session) {
+    const motions = leads.map((lead) => {
+      const a = restingPose(lead, before),
+        b = restingPose(lead, after);
+      return { lead, a, b, distance: a.tip.distanceTo(b.tip) };
+    });
+    return (f: number) => {
+      const slide = MathUtils.smootherstep(f, 0.12, 0.88);
+      const lift = MathUtils.smoothstep(f, 0, 0.22) - MathUtils.smoothstep(f, 0.78, demoTiming.contactMake);
+      for (const { lead, a, b, distance } of motions) {
+        const jack = world(kit.group, kit.anchors[lead]);
+        if (f >= demoTiming.contactMake) {
+          probes[lead].pose(b.tip, b.axis, jack, b.parked);
+          continue;
+        }
+        const axis = a.axis.clone().lerp(b.axis, slide);
+        const tip = a.tip.clone().lerp(b.tip, slide);
+        if (distance > 0) {
+          tip.addScaledVector(axis, 0.21 * lift);
+          tip.z += 0.46 * lift + Math.min(1.32, distance * 0.13) * 4 * slide * (1 - slide);
+        }
+        probes[lead].pose(tip, axis, jack, MathUtils.lerp(a.parked, b.parked, slide));
+      }
+    };
+  }
+
+  // Only accepted state changes drive the hardware. The lesson, live
+  // readings and hit targets never wait for a cosmetic animation to finish.
+  function mechanicalTravel(before: Session, after: Session, busy: boolean) {
+    const forward = after.index === before.index + 1;
+    if (!forward && after.index !== before.index) return;
+    const step = steps[before.index];
+    const boardChanged = (forward && step?.after) || (!tripped(before) && tripped(after));
+    const zeroing = forward && step?.kind === "null" && before.shorted;
+    if (!boardChanged && !zeroing && before.mode === after.mode && busy === testing) return;
+    const start = boardState(before),
+      end = boardState(after);
+    end.tripPressed = forward && step.kind === "action" && step.control === "trip";
+    const from = instrumentState(before, testing),
+      to = instrumentState(after, busy);
+    const release = zeroing ? probeMotion(before, after) : undefined;
+    const fitting = start.locked !== end.locked || start.tagged !== end.tagged || start.split !== end.split;
+    const duration = zeroing ? 550 : fitting ? 420 : busy !== testing ? 155 : 225;
+    let began: number | undefined;
+    return (now: number) => {
+      began ??= now;
+      const t = MathUtils.clamp((now - began) / duration, 0, 1);
+      if (boardChanged) board.update(end, start, t);
+      if (!to.indicator && !from.indicator) kit.update(to, from, t);
+      release?.(Math.max(0, (t - demoTiming.releaseTips) / (1 - demoTiming.releaseTips)));
+      return t < 1;
+    };
+  }
+
   // Reconstruct the start and end of a cue independently of the live session.
   // A seek, replay or resize can therefore render any fraction directly.
   function prepareDemo(cue: DemoCue) {
     const { before, after, target, command } = cue;
-    const { testStart, testResult, contactMake, releaseTips, linkReached } = demoTiming;
+    const { testStart, testResult, releaseTips, linkReached } = demoTiming;
     const start = boardState(before),
       end = boardState(after);
     end.tripPressed = command?.type === "operate" && command.id === "trip";
@@ -332,11 +298,7 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
     const measuring = instrumentState(before, true);
     const link =
       command?.type === "link" && command.from ? { start: contact(command.from), end: contact(command.point) } : null;
-    const motions = leads.map((lead) => {
-      const a = restingPose(lead, before),
-        b = restingPose(lead, after);
-      return { lead, a, b, distance: a.tip.distanceTo(b.tip) };
-    });
+    const moveProbes = probeMotion(before, after);
     const ringOpen = start.split || end.split;
     const labelY = start.bypass || end.bypass ? -2.18 : -0.84;
     const outlines: Partial<Record<DemoCue["target"], [number, number]>> = {
@@ -346,7 +308,6 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
       test: [3.86, 1.78],
       null: [2.65, 1.68],
       main: [2.32, 1.11],
-      display: [0.84, 0.84],
       lock: [1.5, 1.58],
       kit: [2.53, 1.09]
     };
@@ -373,7 +334,7 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
         case "tips":
           return world(kit.group, [0, 2.74, 1.93]);
         case "display":
-          return world(kit.group, indicator ? [-0.83, 0.12, 1.12] : [0.57, 0.43, 1.14]);
+          return world(kit.group, kit.readout.centre);
         case "kit":
           return world(kit.group, indicator ? [-2.03, 1.42, 1.04] : [-0.55, 1.43, 1.03]);
         case "ring":
@@ -405,18 +366,7 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
       // Withdraw along the probe axis, swing clear of the panel, then seat
       // the tip. During NULL keep the tips touching until compensation ends.
       const f = command?.type === "null" ? Math.max(0, (t - releaseTips) / (1 - releaseTips)) : t;
-      const slide = MathUtils.smootherstep(f, 0.12, 0.88);
-      const lift = MathUtils.smoothstep(f, 0, 0.22) - MathUtils.smoothstep(f, 0.78, contactMake);
-      for (const { lead, a, b, distance } of motions) {
-        const jack = world(kit.group, kit.anchors[lead]);
-        const axis = a.axis.clone().lerp(b.axis, slide);
-        const tip = a.tip.clone().lerp(b.tip, slide);
-        if (distance > 0) {
-          tip.addScaledVector(axis, 0.21 * lift);
-          tip.z += 0.46 * lift + Math.min(1.32, distance * 0.13) * 4 * slide * (1 - slide);
-        }
-        probes[lead].pose(tip, axis, jack, MathUtils.lerp(a.parked, b.parked, slide));
-      }
+      moveProbes(f);
       patch.visible = false;
       if (link && t <= linkReached) {
         const extend = MathUtils.smoothstep(t, 0.06, linkReached);
@@ -428,6 +378,8 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
       // The fixed ring identifies the exact destination. A second ring expands
       // once during the motion, then vanishes for the explanation.
       const mark = aim(transition);
+      kit.highlightReading(target === "display");
+      guides[0].material.visible = target !== "display";
       guides[0].visible = true;
       guides[0].position.copy(mark);
       guides[0].scale.set(sx, sy, 1);
@@ -437,7 +389,7 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
         guides[1].position.copy(link?.start ?? lever("rcbo", transition));
         guides[1].scale.setScalar(opening ? 1.43 : 1.1);
       }
-      hover.visible = t < 1;
+      hover.visible = target !== "display" && t < 1;
       hover.position.copy(mark);
       hover.scale.copy(guides[0].scale).multiplyScalar(1.1 + 0.65 * t);
       hover.material.opacity = 0.92 * (1 - t);
@@ -446,9 +398,10 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
     };
   }
 
-  function demonstrate(cue: DemoCue, fraction: number): { x: number; y: number } {
+  function demonstrate(cue: DemoCue, fraction: number) {
     if (disposed) return { x: 0, y: 0 };
     if (!savedView) {
+      mechanism = undefined;
       savedView = { view, zoom, azimuth, elevation, pan: pan.clone(), cursor: canvas.style.cursor };
       for (const id of pointers.keys()) if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
       pointers.clear();
@@ -462,7 +415,12 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
       demo.fraction = t;
       demo.mark = demo.render(t);
     }
-    return { x: demo.mark.x, y: demo.mark.y };
+    const { x, y } = demo.mark;
+    if (cue.target !== "display") return { x, y };
+    const { centre, width, height } = kit.readout;
+    const corner = world(kit.group, centre).add(new Vector3(width / 2 + 0.14, height / 2 + 0.14, 0));
+    const edge = screen(corner);
+    return { x, y, clearanceX: Math.abs(edge.x - x) + 14, clearanceY: Math.abs(edge.y - y) + 14 };
   }
 
   function endDemo() {
@@ -471,6 +429,8 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
     pan.copy(savedView.pan);
     canvas.style.cursor = savedView.cursor;
     savedView = demo = undefined;
+    kit.highlightReading(false);
+    guides[0].material.visible = true;
     hover.scale.setScalar(1);
     hover.material.opacity = 0.96;
     cameraPosition();
@@ -478,13 +438,15 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
 
   function resize() {
     if (disposed) return;
+    mechanism = undefined;
     width = Math.max(canvas.clientWidth, 1);
     height = Math.max(canvas.clientHeight, 1);
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     wide = camera.aspect > 1.38;
-    board.group.position.set(wide ? -4.85 : 0, wide ? 0 : 2.47, 0);
-    kit.group.position.set(wide ? 5.33 : 0, wide ? -0.18 : -3.76, 0.03);
+    lighting.fit(wide);
+    board.group.position.set(wide ? -5.09 : 0, wide ? 0 : 2.47, 0);
+    kit.group.position.set(wide ? 5.09 : 0, wide ? -0.18 : -3.76, 0.03);
     board.group.updateMatrixWorld();
     kit.group.updateMatrixWorld();
     cameraPosition();
@@ -567,6 +529,10 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
   }
   function down(e: PointerEvent) {
     if (demo || !current || e.button !== 0 || testing) return;
+    if (mechanism) {
+      mechanism = undefined;
+      sync();
+    }
     canvas.setPointerCapture(e.pointerId);
     const start = xy(e);
     pointers.set(e.pointerId, start);
@@ -663,8 +629,9 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
   return {
     focus,
     demonstrate,
-    update(s: Session, busy: boolean, guided: boolean) {
+    update(s: Session, busy: boolean, guided: boolean, animate = false) {
       if (disposed) return;
+      mechanism = animate && current && !demo ? mechanicalTravel(current, s, busy) : undefined;
       endDemo();
       // A second finger can change steps while a probe is still being dragged.
       if (current?.index !== s.index) {
@@ -688,13 +655,18 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
       canvas.removeEventListener("pointercancel", release);
       canvas.removeEventListener("wheel", wheel);
       canvas.removeEventListener("webglcontextrestored", draw);
+      const materials = new Set<Material>();
+      const maps = new Set<Texture>();
       scene.traverse((object) => {
         if (!(object instanceof Mesh)) return;
         object.geometry.dispose();
-        object.material.map?.dispose();
-        object.material.dispose();
+        materials.add(object.material);
+        if (object.material.map) maps.add(object.material.map);
+        if (object.material.normalMap) maps.add(object.material.normalMap);
       });
-      lamp.shadow.dispose();
+      for (const map of maps) map.dispose();
+      for (const material of materials) material.dispose();
+      lighting.dispose();
       renderer.dispose();
     }
   };

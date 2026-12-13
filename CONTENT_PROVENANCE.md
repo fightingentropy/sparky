@@ -42,6 +42,8 @@ The native app currently exposes two calculator surfaces and has four native cal
 
 The practice exercise is separate from the exam bank. Its original scenario models a single UK TN-C-S supply, one B32 Type A RCBO and two points on a ring. The 230 V supply, impedances, 24 ms trip, wiring resistances, design limits and fault values are simulated examples. The ring solver uses two taps at one eighth and one half of the conductor length. The trainer assumes a verified earth, no parallel paths for the bonding and external loop tests and an enclosed source test fixture. No real installation certificate is generated.
 
+The 3D models are original geometry with simulated controls and readings. Visual references for the equipment include the [NAPIT training rig brochure](https://www.napit.org.uk/downloads/NAPIT_Rig_Brochure.pdf), [Megger multifunction tester](https://www.megger.com/en-gb/products/mft-x1-multifunction-tester) and [Martindale proving unit](https://martindale-electric.co.uk/product/martindale-pd230srd-proving-unit/). The exercise uses a simplified two-lead interface. Device-specific operating procedures and certification are outside its scope.
+
 Technical references reviewed on 13 December 2026 include the following.
 
 - For identification, locking off, proving dead and instrument suitability, see [HSE HSG85, paragraphs 46–59](https://www.hse.gov.uk/pubns/priced/hsg85.pdf), [HSE GS38](https://www.hse.gov.uk/pubns/books/gs38.htm) and [NICEIC safe isolation](https://niceic.com/views/safe-isolation-procedure-in-10-easy-steps/).
