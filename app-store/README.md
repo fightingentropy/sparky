@@ -2,7 +2,7 @@
 
 ## Next update
 
-The next release requires iOS 18.0 or iPadOS 18.0. Generate a fresh archive from the updated [project.yml](../ios/project.yml) using the [iOS 27 SDK workflow](../.github/workflows/app-store-archive.yml). The earlier local export of build 5 predates this change.
+The next release requires iOS 27.0 or iPadOS 27.0. Generate a fresh archive from the updated [project.yml](../ios/project.yml) using the [iOS 27 SDK workflow](../.github/workflows/app-store-archive.yml). The earlier local export of build 5 predates this change.
 
 ## Local SDK verification • 13 December 2026
 

@@ -36,6 +36,6 @@ bun run ios:project
 open ios/Sparky.xcodeproj
 ```
 
-Select the `Sparky` scheme and an iPhone simulator. The app requires iOS 18 or later on iPhone and iPadOS 18 or later on iPad.
+Select the `Sparky` scheme and an iPhone simulator. The app requires iOS 27 or later on iPhone and iPadOS 27 or later on iPad.
 
 See the [development notes](docs/development.md) for tests, local sign-in and the shared study content. The [source notes](CONTENT_PROVENANCE.md) explain where the questions and figures come from and what still needs checking.

@@ -34,14 +34,26 @@ type Simulator = {
   udid?: string;
 };
 
-await run(["xcodegen", "generate", "--spec", "ios/project.yml"]);
+const specPath = resolve(ROOT_DIR, "ios/project.yml");
+await run(["xcodegen", "generate", "--spec", specPath]);
+const spec = Bun.YAML.parse(await Bun.file(specPath).text()) as {
+  options: { deploymentTarget: { iOS: string } };
+};
+const minimumOS = spec.options.deploymentTarget.iOS;
+const versions = new Intl.Collator("en-GB", { numeric: true });
 
 const simulatorList = JSON.parse(
   await output(["xcrun", "simctl", "list", "devices", "available", "-j"]),
 ) as { devices?: Record<string, Simulator[]> };
 const runtimeEntries = Object.entries(simulatorList.devices ?? {})
-  .filter(([runtime]) => runtime.includes(".iOS-"))
-  .sort(([left], [right]) => right.localeCompare(left, "en-GB"));
+  .filter(([runtime]) => {
+    const version = runtime.split(".iOS-")[1]?.replaceAll("-", ".");
+    return version && versions.compare(version, minimumOS) >= 0;
+  })
+  // Test the oldest supported runtime available in CI, even on multi-SDK hosts.
+  .sort(([left], [right]) =>
+    process.env.CI ? versions.compare(left, right) : versions.compare(right, left),
+  );
 const candidates = runtimeEntries.flatMap(([, devices]) =>
   devices.filter(
     (device) =>
@@ -57,7 +69,7 @@ const simulator =
 
 if (!simulator?.udid) {
   throw new Error(
-    "No available iPhone simulator was found. Install an iOS Simulator runtime for the selected Xcode.",
+    `No available iPhone simulator running iOS ${minimumOS} or later was found.`,
   );
 }
 
