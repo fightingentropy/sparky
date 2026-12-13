@@ -29,13 +29,13 @@ bun run dev
 
 Open [localhost:4173](http://localhost:4173) or the address Vite prints. Use `bun run build` for a production build.
 
-For iOS, install Xcode 26 and [XcodeGen](https://github.com/yonaskolb/XcodeGen), then generate the project.
+For iOS, install Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen), then generate the project.
 
 ```sh
 bun run ios:project
 open ios/Sparky.xcodeproj
 ```
 
-Select the `Sparky` scheme and an iPhone simulator. The app targets iOS 17 or later.
+Select the `Sparky` scheme and an iPhone simulator. The app requires iOS 18 or later on iPhone and iPadOS 18 or later on iPad.
 
 See the [development notes](docs/development.md) for tests, local sign-in and the shared study content. The [source notes](CONTENT_PROVENANCE.md) explain where the questions and figures come from and what still needs checking.

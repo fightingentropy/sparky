@@ -1,6 +1,10 @@
 # Sparky on the App Store
 
-## Next build • iOS 27 SDK
+## Next update
+
+The next release requires iOS 18.0 or iPadOS 18.0. Generate a fresh archive from the updated [project.yml](../ios/project.yml) using the [iOS 27 SDK workflow](../.github/workflows/app-store-archive.yml). The earlier local export of build 5 predates this change.
+
+## Local SDK verification • 13 December 2026
 
 [GitHub Actions run 49126279065](https://github.com/fightingentropy/sparky/actions/runs/49126279065) archived Sparky 1.0 (5) from `1e56872` on `codex/app-store-december`. The [archive workflow](../.github/workflows/app-store-archive.yml) now checks for iOS SDK 27 or later and verifies the SDK recorded in the app. The signed export passed signature and content checks. Its executable links against iOS 27.0 and still supports iOS 17.
 
