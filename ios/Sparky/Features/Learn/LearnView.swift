@@ -6,7 +6,6 @@ struct LearnView: View {
     @Environment(ContentStore.self) private var contentStore
     @Environment(LearnProgressStore.self) private var progress
     @Environment(AppRouter.self) private var router
-    @Environment(AuthStore.self) private var authStore
 
     @State private var presentedNode: LearnSheetTarget?
     @State private var showingResetConfirmation = false
@@ -16,6 +15,8 @@ struct LearnView: View {
 
     private var roadmap: LearnRoadmap { contentStore.learnRoadmap }
 
+#if !SPARKY_APP_STORE
+    @Environment(AuthStore.self) private var authStore
     /// The signed-in account's private library shelf; empty for everyone else.
     private var materials: [LibraryMaterial] {
 #if DEBUG
@@ -23,6 +24,7 @@ struct LearnView: View {
 #endif
         return authStore.user?.materials ?? []
     }
+#endif
 
     var body: some View {
         let trackable = roadmap.trackableNodeIDs
@@ -58,7 +60,9 @@ struct LearnView: View {
                             .buttonStyle(SparkyPressStyle())
                             .accessibilityIdentifier("learn-practice")
 
+#if !SPARKY_APP_STORE
                             LearnMaterialsSection(materials: materials)
+#endif
 
                             LearnLegend()
                                 .padding(.horizontal, 2)

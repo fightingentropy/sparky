@@ -18,7 +18,14 @@ if (!js || !css || outputs.length !== 2) {
   throw new Error("The offline board requires one script, one stylesheet and no external assets.");
 }
 
-const script = (await js.text()).replaceAll(/\r\n?/g, "\n").replaceAll(/<\/script/gi, "<\\/script");
+// Minification strips licence comments. Include the notices from the installed versions
+// in the same offline resource, before computing its content security policy hash.
+const notices = await Promise.all(["react", "react-dom", "scheduler", "three"].map(async (name) => {
+  const licence = await Bun.file(resolve(root, "node_modules", name, "LICENSE")).text();
+  if (!licence.trim() || licence.includes("*/")) throw new Error(`Invalid licence for ${name}`);
+  return `/*! ${name}\n${licence.trim()}\n*/`;
+}));
+const script = [...notices, await js.text()].join("\n").replaceAll(/\r\n?/g, "\n").replaceAll(/<\/script/gi, "<\\/script");
 const digest = createHash("sha256").update(script).digest("base64");
 const html = `<!doctype html>
 <html lang="en-GB" class="practice-ios">

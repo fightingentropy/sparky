@@ -1,3 +1,4 @@
+#if !SPARKY_APP_STORE
 import SwiftUI
 
 /// Learn > Materials: the admin's private study materials, grouped by kind ("Books").
@@ -209,3 +210,4 @@ private extension Color {
         )
     }
 }
+#endif
