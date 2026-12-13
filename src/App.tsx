@@ -53,7 +53,7 @@ import {
 } from "./cheatSheetSections";
 import { LEARN_ROADMAP } from "./learnRoadmap";
 
-type PageId = NavigationPageId | "practice" | "interactive" | "settings";
+type PageId = NavigationPageId | "interactive" | "settings";
 
 type Applet = {
   id: string;
@@ -97,60 +97,48 @@ const PALETTE_GROUP_LABELS: Record<string, string> = {
 
 const PAGE_NAV_ITEMS: { id: PageId; label: string }[] = [
   ...NAVIGATION_ITEMS,
-  { id: "practice", label: "Practice" },
   { id: "interactive", label: "Interactive" }
 ];
 
 const PRIMARY_NAV_ITEMS = NAVIGATION_ITEMS;
 
-// The primary pages surfaced in the mobile bottom tab bar. The remaining pages
-// (Practice, Interactive, Settings) stay reachable from the avatar menu and the
-// command palette, both of which list every page. Exam actions sit above the
-// tab bar so primary navigation remains available during practice.
-const MOBILE_TAB_ITEMS: { id: NavigationPageId; label: string; icon: ReactNode }[] = [
-  {
-    id: "exams",
-    label: "Exams",
-    icon: (
-      <>
-        <rect width="8" height="4" x="8" y="2" rx="1" />
-        <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
-        <path d="m9 14 2 2 4-4" />
-      </>
-    )
-  },
-  {
-    id: "learn",
-    label: "Learn",
-    icon: (
-      <>
-        <circle cx="6" cy="19" r="3" />
-        <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15" />
-        <circle cx="18" cy="5" r="3" />
-      </>
-    )
-  },
-  {
-    id: "cheatsheet",
-    label: "Notes",
-    icon: (
-      <>
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-        <path d="M14 2v6h6" />
-        <path d="M16 13H8" />
-        <path d="M16 17H8" />
-        <path d="M10 9H8" />
-      </>
-    )
-  },
-  {
-    id: "home",
-    label: "Tools",
-    icon: (
-      <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
-    )
-  }
-];
+// Desktop and mobile share the same destinations, order and visibility settings.
+const MOBILE_TAB_ICONS: Record<NavigationPageId, ReactNode> = {
+  exams: (
+    <>
+      <rect width="8" height="4" x="8" y="2" rx="1" />
+      <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+      <path d="m9 14 2 2 4-4" />
+    </>
+  ),
+  learn: (
+    <>
+      <circle cx="6" cy="19" r="3" />
+      <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15" />
+      <circle cx="18" cy="5" r="3" />
+    </>
+  ),
+  practice: (
+    <>
+      <rect x="5" y="2" width="14" height="20" rx="3" />
+      <path d="M9 7h6" />
+      <circle cx="12" cy="14.5" r="3.5" />
+      <path d="m12 14.5 2.5-2.5" />
+    </>
+  ),
+  cheatsheet: (
+    <>
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <path d="M14 2v6h6" />
+      <path d="M16 13H8" />
+      <path d="M16 17H8" />
+      <path d="M10 9H8" />
+    </>
+  ),
+  home: (
+    <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+  )
+};
 const ANGLE_UNITS: readonly AngleUnit[] = ["mm", "cm", "m"];
 
 const cheatSheetSections = CHEAT_SHEET_SECTIONS;
@@ -419,14 +407,6 @@ export default function App() {
   const visiblePrimaryNavItems = useMemo(
     () => visibleNavigationItems(hiddenNavigationPageIds),
     [hiddenNavigationPageIds]
-  );
-  const visibleNavigationPageIdSet = useMemo(
-    () => new Set(visiblePrimaryNavItems.map((item) => item.id)),
-    [visiblePrimaryNavItems]
-  );
-  const visibleMobileTabItems = useMemo(
-    () => MOBILE_TAB_ITEMS.filter((item) => visibleNavigationPageIdSet.has(item.id)),
-    [visibleNavigationPageIdSet]
   );
   const [page, setPage] = useState<PageId>(getPageFromLocation);
   // Track which lazy-loaded pages we have ever activated. We only mount each
@@ -1920,7 +1900,7 @@ export default function App() {
       ) : null}
 
       <nav className="mobile-tabbar" aria-label="Primary">
-        {visibleMobileTabItems.map((item) => (
+        {visiblePrimaryNavItems.map((item) => (
           <button
             key={item.id}
             type="button"
@@ -1938,7 +1918,7 @@ export default function App() {
               strokeLinejoin="round"
               aria-hidden="true"
             >
-              {item.icon}
+              {MOBILE_TAB_ICONS[item.id]}
             </svg>
             <span className="mobile-tab-label">{item.label}</span>
           </button>

@@ -22,10 +22,19 @@ describe("navigation visibility preferences", () => {
     expect(visibleNavigationItems([]).map((item) => item.id)).toEqual([
       "exams",
       "learn",
+      "practice",
       "cheatsheet",
       "home"
     ]);
     expect(preferredLandingPage([])).toBe("exams");
+  });
+
+  it("keeps Practice available independently of Learn", () => {
+    expect(visibleNavigationItems(["learn"])).toContainEqual({ id: "practice", label: "Practice" });
+    expect(isNavigationPageIdArray(["practice"])).toBe(true);
+    expect(visibleNavigationItems(["practice"]).map((item) => item.id)).toEqual([
+      "exams", "learn", "cheatsheet", "home"
+    ]);
   });
 
   it("accepts unique known navigation page ids only", () => {
@@ -36,14 +45,14 @@ describe("navigation visibility preferences", () => {
   });
 
   it("can reduce the navigation to Exams and use it as the landing page", () => {
-    const hidden = ["home", "cheatsheet", "learn"] as const;
+    const hidden = ["home", "cheatsheet", "learn", "practice"] as const;
 
     expect(visibleNavigationItems(hidden).map((item) => item.id)).toEqual(["exams"]);
     expect(preferredLandingPage(hidden)).toBe("exams");
   });
 
   it("keeps a safe destination if stored preferences are externally corrupted", () => {
-    const allHidden = ["home", "cheatsheet", "learn", "exams"] as const;
+    const allHidden = ["home", "cheatsheet", "learn", "practice", "exams"] as const;
 
     expect(visibleNavigationItems(allHidden).map((item) => item.id)).toEqual(["exams"]);
   });

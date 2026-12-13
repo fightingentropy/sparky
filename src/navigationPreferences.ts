@@ -3,6 +3,7 @@ export const NAVIGATION_VISIBILITY_STORAGE_KEY = "pref-hidden-navigation-page-id
 export const NAVIGATION_ITEMS = [
   { id: "exams", label: "Exams" },
   { id: "learn", label: "Learn" },
+  { id: "practice", label: "Practice" },
   { id: "cheatsheet", label: "Notes" },
   { id: "home", label: "Tools" }
 ] as const;
