@@ -1,5 +1,11 @@
 # Sparky on the App Store
 
+## Next build • iOS 27 SDK
+
+[GitHub Actions run 49126279065](https://github.com/fightingentropy/sparky/actions/runs/49126279065) archived Sparky 1.0 (5) from `1e56872` on `codex/app-store-december`. The [archive workflow](../.github/workflows/app-store-archive.yml) now checks for iOS SDK 27 or later and verifies the SDK recorded in the app. The signed export passed signature and content checks. Its executable links against iOS 27.0 and still supports iOS 17.
+
+Build 5 was exported locally only. Apple’s submission and the [listing record](metadata.en-GB.json) still refer to build 4. For a future release, use the updated workflow and set the marketing version in [project.yml](../ios/project.yml) to match the App Store version being prepared.
+
 ## Sparky 1.0 (4) • 13 December 2026
 
 [App Store Connect](https://appstoreconnect.apple.com/apps/6808803044/distribution/reviewsubmissions/details/24dae446-9c84-4bff-be4b-6f85667d3a2d) confirmed **Waiting for Review** at 05:58 GMT. The submission contains one item, iOS App 1.0 (4). Release is automatic on approval. The existing plan is free UK distribution, with Education and Reference as the categories. The age rating stayed at 13+ after completing the shared location and dating questions.
