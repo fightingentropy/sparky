@@ -61,41 +61,11 @@ function sourceDetails(exam: Exam, question: ExamQuestion): SourceDetails | null
   return null;
 }
 
-function makeFocusedLookup(
-  question: ExamQuestion,
-  locator: string,
-  source: SourceDetails
-): ExamSolutionTable {
-  return {
-    title: "Focused standards lookup",
-    columns: ["Table reference", "Result used"],
-    rows: [[locator, question.options[question.answer]]],
-    source: {
-      ...source,
-      locator
-    },
-    note:
-      "This is a focused study lookup generated from the question's cited source and keyed answer, not a reproduction of the full standards table. Verify it against the exact edition required by your course or assessment."
-  };
-}
-
-export function applyExamSolutionTables(exam: Exam): Exam {
-  let changed = false;
-  const sections = exam.sections.map((section) => ({
-    ...section,
-    variants: section.variants.map((variant) => ({
-      ...variant,
-      questions: variant.questions.map((question) => {
-        if (question.solutionTables?.length) return question;
-        const locator = extractLocator(question);
-        if (!locator) return question;
-        const source = sourceDetails(exam, question);
-        if (!source) return question;
-        changed = true;
-        return { ...question, solutionTables: [makeFocusedLookup(question, locator, source)] };
-      })
-    }))
-  }));
-
-  return changed ? { ...exam, sections } : exam;
+/** Retain only the publication and locator. Never reproduce the keyed answer as a lookup. */
+export function questionCitations(exam: Exam, question: ExamQuestion): ExamSolutionTable["source"][] {
+  if (question.solutionTables?.length) return question.solutionTables.map((table) => table.source);
+  const locator = extractLocator(question);
+  if (!locator) return [];
+  const source = sourceDetails(exam, question);
+  return source ? [{ ...source, locator }] : [];
 }

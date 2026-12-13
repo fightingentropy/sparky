@@ -192,7 +192,6 @@ final class ExamExportTests: XCTestCase {
             optionImageURLs: optionImageURLs,
             answer: answer,
             explanation: explanation,
-            solutionTables: nil,
             preserveChoices: nil,
             optionFeedback: feedback
         )

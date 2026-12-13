@@ -890,15 +890,6 @@ private struct QuestionCard: View {
                     )
                 }
             }
-
-            if showsAnswer, let tables = question.solutionTables, !tables.isEmpty {
-                VStack(alignment: .leading, spacing: 12) {
-                    SparkyEyebrow(text: "Standards lookup")
-                    ForEach(Array(tables.enumerated()), id: \.offset) { _, table in
-                        SolutionTableView(table: table)
-                    }
-                }
-            }
         }
         .sparkyCard(padding: 17)
     }
@@ -1043,73 +1034,6 @@ private struct ExamOptionCard: View {
         if showsAnswer && selected { return "Selected, not the correct answer" }
         if showsAnswer { return "Not the correct answer" }
         return selected ? "Selected" : "Not selected"
-    }
-}
-
-private struct SolutionTableView: View {
-    let table: ExamSolutionTable
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(table.title)
-                .font(.sparky(.subheadline, weight: .bold))
-                .foregroundStyle(Color.sparkyText)
-
-            ScrollView(.horizontal) {
-                Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
-                    GridRow {
-                        ForEach(Array(table.columns.enumerated()), id: \.offset) { _, column in
-                            Text(column)
-                                .font(.sparky(.caption, weight: .bold))
-                                .foregroundStyle(Color.sparkyText)
-                                .frame(minWidth: 130, alignment: .leading)
-                                .padding(9)
-                                .background(Color.sparkyAccentSoft)
-                        }
-                    }
-                    ForEach(Array(table.rows.enumerated()), id: \.offset) { _, row in
-                        GridRow {
-                            ForEach(Array(row.enumerated()), id: \.offset) { _, value in
-                                Text(value)
-                                    .font(.sparkyMono(.caption))
-                                    .foregroundStyle(Color.sparkyMuted)
-                                    .frame(minWidth: 130, alignment: .leading)
-                                    .padding(9)
-                                    .background(Color.sparkySurfaceRaised.opacity(0.55))
-                            }
-                        }
-                    }
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            }
-            .scrollIndicators(.hidden)
-
-            if let note = table.note {
-                Text(note)
-                    .font(.sparky(.caption2))
-                    .foregroundStyle(Color.sparkyMuted)
-            }
-
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(table.source.publication)
-                        .font(.sparky(.caption, weight: .semibold))
-                    Text(table.source.locator)
-                        .font(.sparky(.caption2))
-                }
-                .foregroundStyle(Color.sparkyMuted)
-                Spacer()
-                if let url = table.source.url {
-                    Link(destination: url) {
-                        Image(systemName: "arrow.up.right.square")
-                    }
-                    .accessibilityLabel("Open source")
-                }
-            }
-        }
-        .padding(13)
-        .background(Color.sparkySurfaceRaised.opacity(0.65))
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 

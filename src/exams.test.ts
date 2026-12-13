@@ -29,7 +29,6 @@ import patTestingExam from "./exam-data/pat-testing.json";
 import periodicInspectionExam from "./exam-data/periodic-inspection.json";
 import specialLocationsExam from "./exam-data/special-locations.json";
 import { applyExamExplanationEnhancements } from "./examExplanationEnhancements";
-import { applyExamSolutionTables } from "./examSolutionTables";
 import {
   buildFundamentalInspectionExam,
   FUNDAMENTAL_BLUEPRINT_COUNTS
@@ -40,9 +39,7 @@ import {
 } from "./initialVerificationExam";
 import { PRIMARY_EXAM_TITLES } from "./examTaxonomy";
 
-const initialVerificationSource = applyExamSolutionTables(
-  applyExamExplanationEnhancements(initialVerificationExam as unknown as Exam)
-);
+const initialVerificationSource = applyExamExplanationEnhancements(initialVerificationExam as unknown as Exam);
 const fundamentalInspectionExam = buildFundamentalInspectionExam(
   initialVerificationSource
 );

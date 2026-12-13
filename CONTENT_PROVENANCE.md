@@ -1,40 +1,42 @@
 # Content provenance audit
 
-Audit snapshot: 1 August 2026.
+Updated 13 December 2026 after checking the generated iOS content.
 
-Question ownership updated: 4 September 2026. Erlin Hoxha confirmed that the practice questions are his. Question-bank records do not require ownership or licensing confirmation.
+Erlin Hoxha confirmed on 4 September 2026 that he owns the practice questions.
 
 ## What is covered
 
-Every delivered exam question resolves at least one `ContentSource`, and every calculator definition has one or more source records. Each record carries classification, jurisdiction, document identifier, edition, amendment, effective date, section/table locator, provenance-profile version, content version, a scoped hash, and licensed/editorial confirmation flags.
+Every delivered exam question and calculator definition has at least one `ContentSource`. Each record carries classification, jurisdiction, document identifier, edition, amendment, effective date, section or table locator, provenance profile version, content version, a scoped hash and flags for further checks.
 
-The current generated delivery contains 4,038 question instances:
+The generated exam bank contains 4,038 questions with unique IDs.
 
-- 101 resolve an existing focused section/table citation in addition to their bank source.
-- 3,937 resolve only the question-bank source record.
+- 106 have both a question-bank record and a citation. Of these, 102 cite BS 7671 and four cite IET Guidance Note 3.
+- 3,932 have only the question-bank record.
 - The question-bank record is classified as `exam-convention` and marked as needing editorial confirmation only.
 - No source is classified as `law`, because the repository does not contain a verified question-to-legislation mapping. Wording that mentions legislation is not treated as proof of provenance.
 
-This is complete machine-readable coverage, not a claim that every answer has been authoritatively verified. The fallback records make missing evidence explicit instead of guessing it.
+The bank record makes missing question-level evidence explicit. Each answer still needs editorial verification against the applicable edition.
 
 ## Hash meanings
 
-- `repository-file` SHA-256 values fingerprint the exact question-bank source JSON, not a cited standard.
+- `repository-file` SHA-256 values fingerprint the exact question-bank source JSON.
 - `citation-record` and `provenance-record` FNV-1a values fingerprint local metadata only.
-- `content-manifest.json` supplies SHA-256 file and aggregate hashes for the transformed iOS delivery, including corrections, rationales and focused tables.
-- The PWA content-cache digest separately covers exam sources, transforms, rationales and exam-image bytes.
+- `content-manifest.json` supplies SHA-256 file and aggregate hashes for the generated iOS content, including corrections, rationales and citations.
+- The PWA content-cache digest covers exam sources, transforms, rationales, citations, notes, the Learn roadmap and exam-image bytes.
 
-Question IDs are deterministic and globally unique in the current delivery. They are derived from delivered exam, variant, section and position; they are not promised to remain attached to the same semantic question after a future reorder.
+Question IDs derive from the delivered exam, variant, section and position. Reordering questions can change their IDs.
 
 ## Licensing and editorial boundary
 
-No licensed standards table was added by this audit. On 4 September 2026, Erlin Hoxha confirmed permission to publish the BS 7671/IET-derived reference tables. Existing machine-readable licensed-confirmation flags remain conservative provenance metadata; this release records the publisher's permission here. Editorial review against the applicable edition remains separate. Focused question citations retain the locators that were already present without copying the underlying publication.
+On 13 December 2026 we removed 11 BS 7671 and IET reference tables from Notes and 106 single-row answer lookups from Exams. We also revised Notes and Learn passages that repeated those lists of values. The generated iOS resources contain zero reference tables in `cheat-sheet.json` and zero `solutionTables` entries in the exam files.
 
-The automated “exactly one correct answer” gate proves that each question has one A-D key and exactly one matching `correct` feedback marker. It does not prove semantic correctness. Question-bank answers remain flagged for editorial review against the applicable official edition; this does not question their ownership.
+The [citation code](src/examCitations.ts) retains publication details and locators in the source metadata. A `needsLicensedConfirmation` flag means the cited material still needs checking against the applicable licensed edition. These records make no claim to distribution rights for the publications.
+
+The automated answer check requires one A–D answer key and one matching `correct` feedback marker for each question. Editorial review covers the accuracy of the answer and explanation.
 
 ## Calculator boundary
 
-All 10 web calculator definitions have provenance records and independently authored golden fixtures. One calculation path relies on BS 7671 Appendix 4 and is marked for licensed confirmation. The structural calculator separates the public Approved Document A wall-chase locator from an unverified local one-eighth joist-notch convention; the latter remains marked for editorial confirmation.
+All 10 web calculator definitions have provenance records and independently authored golden fixtures. The voltage drop calculator uses a simplified copper resistivity model and cites BS 7671 Appendix 4 for verification. It contains no voltage drop lookup table. The structural calculator separates the public Approved Document A wall-chase locator from a local one-eighth joist-notch convention that still needs editorial confirmation.
 
 The native app currently exposes two calculator surfaces and has four native calculation engines. Native unit tests cover those engines and their shared bend conventions, while the complete 10-calculator golden suite executes against the web implementations. Generated iOS content parity does not imply that all 10 web calculators have native UI/engine parity.
 

@@ -11,7 +11,6 @@ import patTestingExam from "./exam-data/pat-testing.json";
 import periodicInspectionExam from "./exam-data/periodic-inspection.json";
 import specialLocationsExam from "./exam-data/special-locations.json";
 import { applyExamExplanationEnhancements } from "./examExplanationEnhancements";
-import { applyExamSolutionTables } from "./examSolutionTables";
 import { buildFundamentalInspectionExam } from "./fundamentalInspectionExam";
 import { buildInitialVerificationExam } from "./initialVerificationExam";
 import {
@@ -23,9 +22,7 @@ import {
 import { getQuestionsForVariant } from "./examUtils";
 import type { Exam, ExamQuestion } from "./exams/types";
 
-const initialVerificationSource = applyExamSolutionTables(
-  applyExamExplanationEnhancements(initialVerificationExam as unknown as Exam)
-);
+const initialVerificationSource = applyExamExplanationEnhancements(initialVerificationExam as unknown as Exam);
 const fundamentalInspectionExam = buildFundamentalInspectionExam(initialVerificationSource);
 const focusedInitialVerificationExam = buildInitialVerificationExam(
   initialVerificationSource

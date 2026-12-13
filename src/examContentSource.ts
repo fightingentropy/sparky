@@ -8,7 +8,8 @@ import {
   type ContentSource,
   type SourceClassification,
 } from "./contentSchema";
-import type { Exam, ExamQuestion, ExamSolutionTable } from "./exams/types";
+import { questionCitations } from "./examCitations";
+import type { Exam, ExamSolutionTable } from "./exams/types";
 
 const RECORDED_ON = "2026-08-01";
 const QUESTION_BANK_JURISDICTION =
@@ -204,8 +205,7 @@ function isEditionRecorded(edition: string): boolean {
   return edition.trim() !== "" && !/(?:not recorded|unknown|unconfirmed)/i.test(edition);
 }
 
-function focusedSourceForTable(table: ExamSolutionTable): ContentSource {
-  const source = table.source;
+function focusedSourceForCitation(source: ExamSolutionTable["source"]): ContentSource {
   const profile = FOCUSED_PUBLICATION_PROFILES[source.publication];
   if (!profile) {
     throw new Error(
@@ -269,19 +269,7 @@ function unique(values: readonly string[]): string[] {
   return [...new Set(values)];
 }
 
-function focusedSourcesForQuestion(question: ExamQuestion): ContentSource[] {
-  const sources = (question.solutionTables ?? []).map(focusedSourceForTable);
-  return [
-    ...new Map(sources.map((source) => [source.id, source] as const)).values(),
-  ];
-}
-
-/**
- * Attach explicit provenance to an exam and every delivered question. The
- * owner-authored question bank supplies the base record. Where a question already carries
- * a focused solution-table citation, the question also links to a more-specific
- * central source record without copying or inventing licensed text/locators.
- */
+/** Both clients keep source IDs and citation metadata, without shipping lookup rows. */
 export function applyExamContentSource(exam: Exam): Exam {
   const bankSource = sourceForExam(exam);
   const inheritedSources = exam.contentSources ?? [];
@@ -293,7 +281,7 @@ export function applyExamContentSource(exam: Exam): Exam {
     variants: section.variants.map((variant) => ({
       ...variant,
       questions: variant.questions.map((question) => {
-        const questionFocusedSources = focusedSourcesForQuestion(question);
+        const questionFocusedSources = questionCitations(exam, question).map(focusedSourceForCitation);
         for (const source of questionFocusedSources) {
           focusedSources.set(source.id, source);
         }
@@ -301,7 +289,8 @@ export function applyExamContentSource(exam: Exam): Exam {
         const retainedSourceIds = (question.sourceIds ?? []).filter((id) =>
           inheritedSourceIds.has(id),
         );
-        return {
+        // Older question banks may already have embedded tables. Preserve their citations only.
+        const delivered = {
           ...question,
           sourceIds: unique([
             bankSource.id,
@@ -309,6 +298,8 @@ export function applyExamContentSource(exam: Exam): Exam {
             ...questionFocusedSources.map((source) => source.id),
           ]),
         };
+        delete delivered.solutionTables;
+        return delivered;
       }),
     })),
   }));

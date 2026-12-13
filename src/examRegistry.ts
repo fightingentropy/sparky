@@ -1,6 +1,5 @@
 import type { Exam } from "./exams/types";
 import { applyExamExplanationEnhancements } from "./examExplanationEnhancements";
-import { applyExamSolutionTables } from "./examSolutionTables";
 import { applyExamContentSource } from "./examContentSource";
 import { buildFundamentalInspectionExam } from "./fundamentalInspectionExam";
 import { buildInitialVerificationExam } from "./initialVerificationExam";
@@ -59,7 +58,7 @@ function loadExamAsset(id: ExamAssetId): Promise<Exam> {
       throw new Error(`Loaded exam id ${exam.id} did not match requested exam ${id}`);
     }
     return applyExamContentSource(
-      applyExamSolutionTables(applyExamExplanationEnhancements(exam))
+      applyExamExplanationEnhancements(exam)
     );
   });
   request.catch(() => {

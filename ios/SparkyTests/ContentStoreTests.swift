@@ -203,11 +203,19 @@ final class ContentStoreTests: XCTestCase {
             }
         }
 
-        XCTAssertTrue(
-            exam.tests
-                .flatMap(\.questions)
-                .contains { !($0.solutionTables ?? []).isEmpty }
-        )
+        XCTAssertTrue(exam.tests.flatMap(\.questions).contains { question in
+            question.sourceIDs?.contains { $0.hasPrefix("focused-") } == true
+        })
+    }
+
+    @MainActor
+    func testNoExamShipsReferenceTables() throws {
+        let store = try ContentStore(contentDirectory: contentDirectory)
+        for entry in store.catalog.exams {
+            let url = contentDirectory.appendingPathComponent("exams/\(entry.id).json")
+            let raw = try String(contentsOf: url, encoding: .utf8)
+            XCTAssertFalse(raw.contains(#""solutionTables""#), entry.id)
+        }
     }
 
     @MainActor

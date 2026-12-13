@@ -18,7 +18,6 @@ import {
 import { applyExamContentSource } from "../src/examContentSource";
 import { applyExamExplanationEnhancements } from "../src/examExplanationEnhancements";
 import { buildOptionFeedback } from "../src/examOptionExplanations";
-import { applyExamSolutionTables } from "../src/examSolutionTables";
 import { buildFundamentalInspectionExam } from "../src/fundamentalInspectionExam";
 import { buildInitialVerificationExam } from "../src/initialVerificationExam";
 import { LEARN_ROADMAP } from "../src/learnRoadmap";
@@ -594,7 +593,7 @@ async function main(): Promise<void> {
     seenExamIds.add(sourceExam.id);
 
     const enhancedExam = applyExamContentSource(
-      applyExamSolutionTables(applyExamExplanationEnhancements(sourceExam)),
+      applyExamExplanationEnhancements(sourceExam),
     );
     if (enhancedExam.id === "initial-verification") {
       enhancedInitialVerification = enhancedExam;

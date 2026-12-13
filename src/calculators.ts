@@ -1,10 +1,6 @@
 // ── Constants ──────────────────────────────────────────
 export const EPSILON = 1e-9;
-// Copper resistivity used for voltage drop, in Ω·mm²/m. BS 7671 tabulated
-// mV/A/m values are quoted at the conductor's 70 °C operating temperature
-// (not 20 °C), so we use ≈0.022 rather than the 20 °C figure of 0.0175. This
-// reproduces the tabulated single-phase mV/A/m the app's own cheat sheet shows
-// (1.0mm²≈44, 2.5mm²≈18, 10mm²≈4.4, …); 0.0175 understates drop by ~22%.
+// Approximate copper resistivity at 70 °C, in Ω·mm²/m, for voltage-drop estimates.
 export const COPPER_RESISTIVITY = 0.022;
 export const STANDARD_BREAKERS = [6, 10, 16, 20, 25, 32, 40, 50, 63, 80, 100];
 

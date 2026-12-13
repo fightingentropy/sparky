@@ -7,7 +7,6 @@ import {
   EXAM_CONTENT_PROFILES,
   applyExamContentSource,
 } from "./examContentSource";
-import { applyExamSolutionTables } from "./examSolutionTables";
 import { buildFundamentalInspectionExam } from "./fundamentalInspectionExam";
 import { buildInitialVerificationExam } from "./initialVerificationExam";
 import type { Exam, ExamQuestion } from "./exams/types";
@@ -48,7 +47,7 @@ async function loadDeliveredExams(): Promise<Exam[]> {
     if (!sourceExams.has(profile.sourceFile)) {
       sourceExams.set(
         profile.sourceFile,
-        applyExamSolutionTables(await readSourceExam(profile.sourceFile)),
+        await readSourceExam(profile.sourceFile),
       );
     }
   }
@@ -195,21 +194,13 @@ describe("exam content provenance", () => {
           expect(typeof source.needsEditorialConfirmation).toBe("boolean");
         }
 
-        if (question.solutionTables?.length) {
+        expect(question).not.toHaveProperty("solutionTables");
+        const focused = resolvedSources.filter((source) => source.sourceHashScope === "citation-record");
+        if (focused.length) {
           focusedQuestionCount += 1;
-          for (const table of question.solutionTables) {
-            const focusedSource = resolvedSources.find(
-              (source) =>
-                source.id !== bankSourceId &&
-                source.sectionOrTable === table.source.locator,
-            );
-            expect(
-              focusedSource,
-              `${exam.id} Q${question.number} focused locator ${table.source.locator}`,
-            ).toBeDefined();
-            expect(focusedSource?.classification).not.toBe("exam-convention");
-            expect(focusedSource?.sourceHashScope).toBe("citation-record");
-            expect(focusedSource?.needsLicensedConfirmation).toBe(true);
+          for (const source of focused) {
+            expect(source.classification).not.toBe("exam-convention");
+            expect(source.needsLicensedConfirmation).toBe(true);
           }
         } else if (question.sourceIds?.length === 1) {
           fallbackOnlyCount += 1;
@@ -223,8 +214,11 @@ describe("exam content provenance", () => {
   }, 30_000);
 
   it("retains the exact focused locator while keeping the bank fallback", () => {
-    const result = applyExamContentSource(makeFocusedCitationExam("BS 7671"));
+    const original = makeFocusedCitationExam("BS 7671");
+    const result = applyExamContentSource(original);
     const question = result.sections[0].variants[0].questions[0];
+    expect(original.sections[0].variants[0].questions[0].solutionTables).toHaveLength(1);
+    expect(question).not.toHaveProperty("solutionTables");
     const resolved = (question.sourceIds ?? []).map(
       (sourceId) => result.contentSources?.find((source) => source.id === sourceId),
     );
