@@ -1,0 +1,5 @@
+2026-12-13 05:46:45.713 xcodebuild[55596:5866205] Progress 100%: Uploaded package is processing.
+2026-12-13 05:46:45.715 xcodebuild[55596:5866205] Progress 100%: Upload succeeded.
+warning: exportArchive App Store Connect Warning. SDK version issue. This app was built with the iOS 26.2 SDK. Starting April 2027, iOS and iPadOS apps must be built with the iOS 27 SDK or later, included in Xcode 27 or later, in order to be uploaded to App Store Connect or submitted for distribution.
+Uploaded Sparky
+** EXPORT SUCCEEDED **

@@ -1,0 +1,49 @@
+# Opt in with xcodegen generate --spec ios/store-tests.yml.
+# The regular Sparky project, unit tests and archive workflow are independent.
+include:
+  - project.yml
+name: SparkyStore
+
+settings:
+  configs:
+    Debug:
+      # Retain the reset arguments for repeat captures of the public feature set.
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG SPARKY_APP_STORE"
+    Release:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) SPARKY_APP_STORE"
+
+targets:
+  Sparky:
+    settings:
+      base:
+        # Keep screenshot attempts, Keychain and WebKit data in a separate sandbox.
+        PRODUCT_BUNDLE_IDENTIFIER: com.erlinhoxha.sparky.storecapture
+        SUPPORTED_PLATFORMS: iphonesimulator
+  SparkyStoreTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: SparkyStoreTests
+    dependencies:
+      - target: Sparky
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+        PRODUCT_BUNDLE_IDENTIFIER: com.erlinhoxha.sparky.storetests
+        SUPPORTED_PLATFORMS: iphonesimulator
+        TARGETED_DEVICE_FAMILY: "1,2"
+        TEST_TARGET_NAME: Sparky
+
+schemes:
+  SparkyStore:
+    build:
+      targets:
+        Sparky: [test]
+        SparkyStoreTests: [test]
+    test:
+      config: Debug
+      language: en
+      region: GB
+      targets:
+        - name: SparkyStoreTests
+          parallelizable: false

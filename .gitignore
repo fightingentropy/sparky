@@ -11,6 +11,7 @@ package-lock.json
 .wrangler/
 .cloudflare/
 ios/Sparky.xcodeproj/
+ios/SparkyStore.xcodeproj/
 ios/.build/
 ios/build/
 ios/DerivedData/
