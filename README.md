@@ -18,7 +18,7 @@ Open **Practice** in the web navigation or **Learn → Practice → 3D test boar
 
 Choose **Previous** to repeat the last step, or select any completed check in the **Job log**. Replays leave your original results intact. Choose **Resume** to return to your saved step, or work through the checks until you catch up.
 
-Choose **Show me** beside any task to watch the trainer demonstrate that check on the board. Speech bubbles explain each action. Pause playback, use the arrows to review an action or choose **My turn** to restore your setup. Watching a demonstration leaves the job log and your progress unchanged. With reduced motion enabled, use the arrows to move through still poses.
+Choose **Show me** beside any task to watch the demonstration on the same board. The instructions stay alongside it, and the probe labels and meter readings follow each action. Use the playback controls above the board to pause or review an action. **My turn** restores your setup without changing your job log or progress. With reduced motion enabled, use the arrows to move through still poses.
 
 The exercise covers a new two-outlet ring final on an existing single-phase TN-C-S training rig. Use the guided session or choose a hidden defect. Drag the probes, tap test points, fit links between the ring ends and operate the tester. The **Points** menu and the controls below the board provide alternatives to dragging. Use **Job log** to review the readings, fill in the calculated results and check your progress. Each client stores its own session locally.
 

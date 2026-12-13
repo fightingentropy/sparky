@@ -22,7 +22,7 @@ import {
   WebGLRenderer
 } from "three";
 import { createBoard } from "./board";
-import type { DemoCue } from "./demo";
+import { demoFrame, demoTiming, type DemoCue } from "./demo";
 import { createInstruments } from "./instruments";
 import { available, connected, display, tripped, type Command, type Session } from "./engine";
 import { boardAt, mftStart, modes, steps, type Lead, type Terminal } from "./lesson";
@@ -321,14 +321,15 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
 
   // Reconstruct the start and end of a cue independently of the live session.
   // A seek, replay or resize can therefore render any fraction directly.
-  function prepareDemo({ before, after, target, command }: DemoCue) {
+  function prepareDemo(cue: DemoCue) {
+    const { before, after, target, command } = cue;
+    const { testStart, testResult, contactMake, releaseTips, linkReached } = demoTiming;
     const start = boardState(before),
       end = boardState(after);
     end.tripPressed = command?.type === "operate" && command.id === "trip";
     const previous = instrumentState(before),
       next = instrumentState(after);
     const measuring = instrumentState(before, true);
-    const open = { ...previous, display: "" };
     const link =
       command?.type === "link" && command.from ? { start: contact(command.from), end: contact(command.point) } : null;
     const motions = leads.map((lead) => {
@@ -388,25 +389,24 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
 
     return (t: number) => {
       const transition = link
-        ? MathUtils.clamp((t - 0.8) / 0.2, 0, 1)
+        ? MathUtils.clamp((t - linkReached) / (1 - linkReached), 0, 1)
         : command?.type === "test"
           ? MathUtils.clamp((t - 0.48) / 0.4, 0, 1)
           : t;
       board.update(end, start, transition);
       if (command?.type === "test") {
-        if (t < 0.1) kit.update(previous);
-        else if (t < 0.8) kit.update(measuring, previous, Math.min(1, (t - 0.1) / 0.22));
-        else kit.update(next, measuring, Math.min(1, (t - 0.8) / 0.2));
+        if (t < testStart) kit.update(previous);
+        else if (t < testResult) kit.update(measuring, previous, Math.min(1, (t - testStart) / 0.22));
+        else kit.update(next, measuring, (t - testResult) / (1 - testResult));
       } else if (command?.type === "place" || command?.type === "short" || command?.type === "park") {
-        // A moving tip has left the old contact and has yet to make the new one.
-        kit.update(t < 0.04 ? previous : t < 0.94 ? open : next);
+        kit.update(demoFrame(cue, t).state === before ? previous : next);
       } else kit.update(next, previous, t);
 
       // Withdraw along the probe axis, swing clear of the panel, then seat
       // the tip. During NULL keep the tips touching until compensation ends.
-      const f = command?.type === "null" ? Math.max(0, (t - 0.62) / 0.38) : t;
+      const f = command?.type === "null" ? Math.max(0, (t - releaseTips) / (1 - releaseTips)) : t;
       const slide = MathUtils.smootherstep(f, 0.12, 0.88);
-      const lift = MathUtils.smoothstep(f, 0, 0.22) - MathUtils.smoothstep(f, 0.78, 0.94);
+      const lift = MathUtils.smoothstep(f, 0, 0.22) - MathUtils.smoothstep(f, 0.78, contactMake);
       for (const { lead, a, b, distance } of motions) {
         const jack = world(kit.group, kit.anchors[lead]);
         const axis = a.axis.clone().lerp(b.axis, slide);
@@ -418,8 +418,8 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
         probes[lead].pose(tip, axis, jack, MathUtils.lerp(a.parked, b.parked, slide));
       }
       patch.visible = false;
-      if (link && t <= 0.8) {
-        const extend = MathUtils.smoothstep(t, 0.06, 0.8);
+      if (link && t <= linkReached) {
+        const extend = MathUtils.smoothstep(t, 0.06, linkReached);
         const plug = link.start.clone().lerp(link.end, extend);
         plug.z += 1.36 * extend * (1 - extend);
         stretchLink(link.start, plug);

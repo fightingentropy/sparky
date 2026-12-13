@@ -1,5 +1,5 @@
 import { apply, connected, display, prospective, tripped, type Command, type Session } from "./engine";
-import { steps, terminals, type Control, type Range, type Terminal } from "./lesson";
+import { modes, steps, terminals, type Control, type Range, type Terminal } from "./lesson";
 import { notesFor } from "./demoNotes";
 
 export type DemoTarget =
@@ -25,7 +25,79 @@ export type DemoCue = {
   title: string;
   why: string;
   command?: Command;
+  readonly frames: ReturnType<typeof prepareFrames>;
 };
+
+type Frame = { state: Session; testing: boolean };
+
+// Fractions of the same movement used by the bench, independent of playback speed.
+export const demoTiming = {
+  contactBreak: 0.04,
+  contactMake: 0.94,
+  testStart: 0.1,
+  testResult: 0.8,
+  releaseTips: 0.62,
+  linkReached: 0.8
+} as const;
+
+// Allocate the discrete readouts once per cue. Repeated frames, pausing and
+// seeking reuse the same references and never advance the learner's attempt.
+function prepareFrames(before: Session, after: Session, command?: Command) {
+  const first = { state: before, testing: false };
+  const last = before === after || after.index >= steps.length ? first : { state: after, testing: false };
+  const during =
+    command?.type === "test"
+      ? { state: before, testing: true }
+      : command?.type === "null"
+        ? { state: { ...after, shorted: true }, testing: false }
+        : first;
+  const dial =
+    command?.type === "mode" && before.mode !== after.mode
+      ? modes.map((mode) => {
+          if (mode === before.mode && !before.result) return first;
+          if (mode === after.mode) return last;
+          return { state: { ...after, mode }, testing: false };
+        })
+      : null;
+  return { first, last, during, dial };
+}
+
+export function demoFrame(cue: DemoCue, fraction: number): Frame {
+  const { first, last, during, dial } = cue.frames;
+  const { command, before, after } = cue;
+  if (fraction <= 0 || first === last) return first;
+  if (fraction >= 1) return last;
+  switch (command?.type) {
+    case "park":
+      return fraction < demoTiming.contactBreak ? first : last;
+    case "place":
+    case "short":
+      return fraction < demoTiming.contactMake ? first : last;
+    case "test":
+      return fraction < demoTiming.testStart ? first : fraction < demoTiming.testResult ? during : last;
+    case "null":
+      // The display zeroes while the tips are still touching.
+      return fraction < 0.36 ? first : fraction < demoTiming.releaseTips ? during : last;
+    case "mode": {
+      if (!dial) return last;
+      // Match the dial's smoothstep between mechanical stops in instruments.ts.
+      if (fraction <= 0.08) return first;
+      if (fraction >= 0.92) return last;
+      const x = (fraction - 0.08) / (0.92 - 0.08);
+      const turn = x * x * (3 - 2 * x);
+      return dial[Math.round((1 - turn) * modes.indexOf(before.mode) + turn * modes.indexOf(after.mode))];
+    }
+    case "link":
+      return fraction < (command.from ? demoTiming.linkReached + 0.1 : 0.5) ? first : last;
+    case "operate":
+      // The pushbutton trips later than the manual toggles. The lock shackle
+      // must seat before the board can be described as locked off.
+      if (command.id === "trip") return fraction < 0.52 ? first : last;
+      if (command.id === "lock") return fraction < 0.9 ? first : last;
+      if (command.id !== "confirm") return fraction < 0.47 ? first : last;
+  }
+  return fraction < 0.5 ? first : last;
+}
 
 const ranges: Record<Exclude<Range, "Indicator">, string> = {
   Ω: "The low-resistance range measures continuity on the isolated circuit.",
@@ -171,7 +243,7 @@ export function demonstration(session: Session): DemoCue[] {
   function add(target: DemoTarget, title: string, why: string, command?: Command) {
     const before = state;
     if (command) state = apply(before, command);
-    cues.push({ before, after: state, target, title, why, command });
+    cues.push({ before, after: state, target, title, why, command, frames: prepareFrames(before, state, command) });
   }
   if (tripped(state)) {
     add(

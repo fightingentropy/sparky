@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demonstration } from "./demo";
+import { demoFrame, demonstration } from "./demo";
 import { apply, available, display, expected, restore, save, start, tripped, type Session } from "./engine";
 import { boardAt, mftStart, steps, terminals } from "./lesson";
 
@@ -170,5 +170,100 @@ describe("Show me", () => {
     expect(display(retest.after)).toBe(good);
     expect(retest.title).toMatch(/record/i);
     expect(display(preview(learner).at(-1)!.after)).toBe(bad);
+  });
+});
+
+describe("demonstration readouts", () => {
+  it("shows the first ring panel check in step 12 only after each probe seats", () => {
+    const index = 11;
+    expect(steps[index]).toMatchObject({ title: "Ring panel · L–N", pair: ["RL", "RN"] });
+    const learner = { ...start(), index };
+    const [red, black, explain] = demonstration(learner);
+    expect(demoFrame(red, 0.91).state).toBe(red.before);
+    const first = demoFrame(red, 0.94);
+    expect(first.state).toMatchObject({ red: "RL", black: null });
+    expect(display(first.state)).toBe("");
+    expect(demoFrame(black, 0.93).state).toBe(first.state);
+    const both = demoFrame(black, 0.94);
+    expect(both.state).toMatchObject({ red: "RL", black: "RN" });
+    expect(display(both.state)).toBe("0 V");
+    expect(explain.title).toBe("Confirm no indication");
+    expect(demoFrame(explain, 1).state).toBe(both.state);
+    expect(demoFrame(black, 0.4).state).toBe(first.state);
+    expect(demoFrame(black, 1)).toBe(both);
+    expect(learner).toEqual({ ...start(), index });
+  });
+
+  it("clears the proving voltage when lifting the probes and restores it on rewind", () => {
+    const index = steps.findIndex((step) => step.title === "Main output · L–N");
+    const learner = apply({ ...start(), index: index - 1, red: "P1", black: "P2" }, { type: "record" });
+    const saved = save(learner);
+    const [park] = demonstration(learner);
+    expect(display(demoFrame(park, 0.03).state)).toBe("230 V");
+    expect(display(demoFrame(park, 0.04).state)).toBe("");
+    expect(demoFrame(park, 0.9).state).toMatchObject({ red: null, black: null });
+    expect(display(demoFrame(park, 0).state)).toBe("230 V");
+    expect(save(learner)).toBe(saved);
+  });
+
+  it("holds the compensated reading while the tips are still touching", () => {
+    const [, tips, press, check] = demonstration({ ...start(), index: mftStart });
+    expect(display(demoFrame(tips, 0.9).state)).toBe("");
+    expect(display(demoFrame(tips, 1).state)).toBe("0.18 Ω");
+    expect(demoFrame(press, 0.35).state).toBe(press.before);
+    const zeroed = demoFrame(press, 0.36);
+    expect(zeroed.state.shorted).toBe(true);
+    expect(display(zeroed.state)).toBe("0.00 Ω");
+    expect(demoFrame(press, 0.61)).toBe(zeroed);
+    expect(demoFrame(press, 0.62).state.shorted).toBe(false);
+    expect(display(demoFrame(check, 1).state)).toBe("0.00 Ω");
+    expect(display(demoFrame(press, 0.2).state)).toBe("0.18 Ω");
+  });
+
+  it("tracks intermediate dial positions in either playback direction", () => {
+    const index = steps.findIndex((step) => step.kind === "read" && step.range === "RCD");
+    const [dial] = demonstration({ ...start(), index });
+    const positions = [0, 0.25, 0.4, 0.6, 0.7, 1].map((t) => demoFrame(dial, t));
+    expect(positions.map((frame) => frame.state.mode)).toEqual(["OFF", "Ω", "500 V", "V~", "LOOP", "RCD"]);
+    expect(demoFrame(dial, 0.41)).toBe(positions[2]);
+    expect(demoFrame(dial, 0.01).state).toBe(dial.before);
+    expect(demoFrame(dial, 0.99).state).toBe(dial.after);
+  });
+
+  it.each(["Ω", "500 V", "LOOP", "RCD"])("keeps %s readings hidden until TEST finishes", (range) => {
+    const index = steps.findIndex((step) => step.kind === "read" && step.range === range);
+    const test = demonstration({ ...start(), index }).find((cue) => cue.command?.type === "test")!;
+    expect(demoFrame(test, 0.09).testing).toBe(false);
+    const busy = demoFrame(test, 0.1);
+    expect(busy.testing).toBe(true);
+    expect(busy.state).toBe(test.before);
+    expect(display(busy.state)).toBe("");
+    expect(demoFrame(test, 0.79)).toBe(busy);
+    const result = demoFrame(test, 0.8);
+    expect(result.testing).toBe(false);
+    expect(result.state).toBe(test.after);
+    expect(display(result.state)).not.toBe("");
+    expect(tripped(result.state)).toBe(range === "RCD");
+    expect(demoFrame(test, 0.3)).toBe(busy);
+    expect(demoFrame(test, 1)).toBe(result);
+  });
+
+  it("switches board state with the moving lever and holds the link until seated", () => {
+    const isolate = steps.findIndex((step) => step.kind === "action" && step.control === "main");
+    const main = demonstration({ ...start(), index: isolate }).find((cue) => cue.command)!;
+    expect(boardAt(demoFrame(main, 0.2).state.index).main).toBe(true);
+    expect(boardAt(demoFrame(main, 0.7).state.index).main).toBe(false);
+    expect(boardAt(demoFrame(main, 0).state.index).main).toBe(true);
+    const index = steps.findIndex((step) => step.kind === "link");
+    const [, fit] = demonstration({ ...start(), index });
+    expect(demoFrame(fit, 0.8).state.pending).toBe("L1");
+    expect(boardAt(demoFrame(fit, 1).state.index)).toMatchObject({ link: "ln", halfLink: true });
+  });
+
+  it("retains a valid lesson step when previewing handover", () => {
+    const index = steps.length - 1;
+    const handover = demonstration({ ...start(), index }).at(-1)!;
+    expect(handover.after.index).toBe(steps.length);
+    expect(demoFrame(handover, 1).state.index).toBe(index);
   });
 });

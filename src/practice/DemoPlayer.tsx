@@ -165,45 +165,42 @@ export function DemoPlayer({ cues, canvas, draw, close }: PlayerProps) {
   }
   const action = ended ? "Play again" : playing ? "Pause" : "Play";
   return (
-    <div className="pv-demo-footer">
+    <div className="pv-transport">
       <div className="pv-cloud" ref={cloud} aria-live="polite" aria-atomic="true">
         <strong>{cue.title}</strong>
         <span>{cue.why}</span>
       </div>
-      <div className="pv-film" aria-hidden="true">
-        {cues.map((_, i) => (
-          <span key={i}>
-            <i ref={index === i ? fill : null} style={{ transform: i < index ? "scaleX(1)" : "scaleX(0)" }} />
-          </span>
-        ))}
-      </div>
-      <div className="pv-transport">
+      <div className="pv-demo-counter">
         <span aria-label={`Action ${index + 1} of ${cues.length}`}>
           {index + 1} / {cues.length}
         </span>
-        <div role="group" aria-label="Demonstration playback">
-          <button
-            aria-label="Previous action"
-            title="Previous action"
-            disabled={index === 0}
-            onClick={() => seek(index - 1)}
-          >
-            <TransportIcon name="previous" />
-          </button>
-          <button className="pv-play" ref={play} aria-label={action} title={action} onClick={toggle}>
-            <TransportIcon name={ended ? "again" : playing ? "pause" : "play"} />
-          </button>
-          <button
-            aria-label="Next action"
-            title="Next action"
-            disabled={index + 1 === cues.length}
-            onClick={() => seek(index + 1)}
-          >
-            <TransportIcon name="next" />
-          </button>
+        <div className="pv-film" aria-hidden="true">
+          {cues.map((_, i) => (
+            <span key={i}>
+              <i ref={index === i ? fill : null} style={{ transform: i < index ? "scaleX(1)" : "scaleX(0)" }} />
+            </span>
+          ))}
         </div>
-        <button className="pv-primary" onClick={close}>
-          My turn
+      </div>
+      <div className="pv-views" role="group" aria-label="Demonstration playback">
+        <button
+          aria-label="Previous action"
+          title="Previous action"
+          disabled={index === 0}
+          onClick={() => seek(index - 1)}
+        >
+          <TransportIcon name="previous" />
+        </button>
+        <button className="pv-play" ref={play} aria-label={action} title={action} onClick={toggle}>
+          <TransportIcon name={ended ? "again" : playing ? "pause" : "play"} />
+        </button>
+        <button
+          aria-label="Next action"
+          title="Next action"
+          disabled={index + 1 === cues.length}
+          onClick={() => seek(index + 1)}
+        >
+          <TransportIcon name="next" />
         </button>
       </div>
     </div>

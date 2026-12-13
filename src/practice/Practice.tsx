@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createBench, type View } from "./bench";
 import { DemoPlayer } from "./DemoPlayer";
-import { demonstration, type DemoCue } from "./demo";
+import { demoFrame, demonstration, type DemoCue } from "./demo";
 import {
   apply,
   available,
@@ -197,6 +197,7 @@ export function Practice({ onClose }: { onClose?: () => void }) {
   const [storageError, setStorageError] = useState(false);
   const [view, setView] = useState<View>("all");
   const [demo, setDemo] = useState<DemoCue[] | null>(null);
+  const [preview, setPreview] = useState<{ cue: DemoCue; frame: ReturnType<typeof demoFrame> } | null>(null);
   const showButton = useRef<HTMLButtonElement>(null);
   const bench = useRef<ReturnType<typeof createBench> | null>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -206,9 +207,14 @@ export function Practice({ onClose }: { onClose?: () => void }) {
   const complete = !step;
   const meter = step?.kind === "read" || step?.kind === "null";
   const indicator = s.index < mftStart;
-  const b = boardAt(s.index);
-  const value = display(s);
-  const insulationTest = busy && s.mode === "500 V";
+  // The dock follows the animation, but only the learner's session drives
+  // the lesson index, job log, progress bar and persisted state.
+  const shown = preview?.frame.state ?? s;
+  const measuring = preview?.frame.testing ?? busy;
+  const action = preview?.cue.command;
+  const b = boardAt(shown.index);
+  const value = display(shown);
+  const insulationTest = measuring && shown.mode === "500 V";
   const safe = !insulationTest && b.locked && !b.source && (step?.chapter ?? 0) >= 2;
   const supply = insulationTest
     ? "500 V test"
@@ -219,7 +225,7 @@ export function Practice({ onClose }: { onClose?: () => void }) {
         : b.locked
           ? "Locked off"
           : b.main
-            ? b.rcbo && !tripped(s)
+            ? b.rcbo && !tripped(shown)
               ? "Ring live"
               : "Main on"
             : "Main off";
@@ -260,9 +266,14 @@ export function Practice({ onClose }: { onClose?: () => void }) {
   useEffect(() => {
     if (!demo) bench.current?.update(s, busy, guided);
   }, [s, busy, guided, demo]);
-  const drawDemo = useCallback((cue: DemoCue, fraction: number) => bench.current?.demonstrate(cue, fraction), []);
+  const drawDemo = useCallback((cue: DemoCue, fraction: number) => {
+    const frame = demoFrame(cue, fraction);
+    setPreview((previous) => (previous?.cue === cue && previous.frame === frame ? previous : { cue, frame }));
+    return bench.current?.demonstrate(cue, fraction);
+  }, []);
   const closeDemo = useCallback(() => {
     setDemo(null);
+    setPreview(null);
     requestAnimationFrame(() => showButton.current?.focus({ preventScroll: true }));
   }, []);
   useEffect(() => {
@@ -286,10 +297,12 @@ export function Practice({ onClose }: { onClose?: () => void }) {
     open(null);
   }
   const status = indicator && value === "0 V" ? "No indication" : value;
-  const auto = indicator || s.mode === "V~";
-  const showRecord = step?.kind === "read" && (auto || Boolean(s.result && s.red && s.black));
+  const auto = indicator || shown.mode === "V~";
+  const showRecord = step?.kind === "read" && (auto || Boolean(shown.result && shown.red && shown.black));
+  const assessing = preview?.cue.target === "display" && step?.kind === "read" && expected(shown);
+  const faultDetected = step?.kind === "read" && step.fault === shown.fault && !shown.repaired;
   const progress = Math.round((s.index / steps.length) * 100);
-  const replayLocked = busy || tripped(s);
+  const replayLocked = !!demo || busy || tripped(s);
   return (
     <section className="pv" aria-label="3D testing practice">
       <header className="pv-bar">
@@ -320,18 +333,12 @@ export function Practice({ onClose }: { onClose?: () => void }) {
       </div>
       <div className={demo ? "pv-work pv-showing" : "pv-work"}>
         <div className={unavailable ? "pv-stage pv-no-3d" : "pv-stage"}>
-          {demo ? (
-            <div className="pv-demo-header">
-              <span>{unavailable ? "Guide" : "Demo"}</span>
-              <strong>{step.title}</strong>
-              <button className="pv-icon" onClick={closeDemo} aria-label="Exit demonstration">
-                <Icon name="close" />
-              </button>
-            </div>
-          ) : (
-            <div className="pv-stage-bar">
-              <span className={safe ? "pv-safe" : ""}>{supply}</span>
-              {!unavailable && (
+          <div className="pv-stage-bar">
+            <span className={safe ? "pv-safe" : ""}>{supply}</span>
+            {demo ? (
+              <DemoPlayer cues={demo} canvas={canvas} draw={drawDemo} close={closeDemo} />
+            ) : (
+              !unavailable && (
                 <div className="pv-views" aria-label="Camera">
                   {(["all", "board", "tester"] as const).map((item) => (
                     <button key={item} aria-pressed={view === item} onClick={() => focus(item)}>
@@ -339,9 +346,9 @@ export function Practice({ onClose }: { onClose?: () => void }) {
                     </button>
                   ))}
                 </div>
-              )}
-            </div>
-          )}
+              )
+            )}
+          </div>
           <div className="pv-canvas">
             <canvas
               ref={canvas}
@@ -351,34 +358,34 @@ export function Practice({ onClose }: { onClose?: () => void }) {
                   : "3D training board. Drag the probes, tap the switches, rotate the dial or use the controls below."
               }
             />
-            {unavailable && (
+            {unavailable && !demo && (
               <div className="pv-fallback">
                 <h2>3D view unavailable</h2>
-                <p>
-                  {demo
-                    ? "Follow the text guide below."
-                    : "WebGL couldn’t start. You can still use the switches and test points below."}
-                </p>
+                <p>WebGL couldn’t start. You can still use the switches and test points below.</p>
               </div>
             )}
           </div>
-          {demo ? (
-            <DemoPlayer cues={demo} canvas={canvas} draw={drawDemo} close={closeDemo} />
-          ) : (
-            !unavailable && (
-              <div className="pv-caption">
-                {step?.kind === "link"
-                  ? "Join opposite legs"
-                  : meter
-                    ? "Drag probes or tap a terminal"
-                    : "Drag to rotate"}
-                <span />
-                Pinch or scroll to zoom
-              </div>
-            )
+          {!unavailable && (
+            <div className="pv-caption">
+              {demo ? (
+                <>
+                  Demonstration <span /> Choose My turn to practise
+                </>
+              ) : (
+                <>
+                  {step?.kind === "link"
+                    ? "Join opposite legs"
+                    : meter
+                      ? "Drag probes or tap a terminal"
+                      : "Drag to rotate"}
+                  <span />
+                  Pinch or scroll to zoom
+                </>
+              )}
+            </div>
           )}
         </div>
-        <div className="pv-dock" ref={dock} hidden={!!demo}>
+        <div className="pv-dock" ref={dock}>
           <div className="pv-kicker">
             <span>{complete ? "Job complete" : chapters[step.chapter]}</span>
             {s.index > 0 && (
@@ -393,7 +400,7 @@ export function Practice({ onClose }: { onClose?: () => void }) {
                 Previous
               </button>
             )}
-            <button onClick={() => open("Job log")} aria-label="View job progress">
+            <button disabled={!!demo} onClick={() => open("Job log")} aria-label="View job progress">
               {s.index + (complete ? 0 : 1)} / {steps.length}
             </button>
           </div>
@@ -430,155 +437,214 @@ export function Practice({ onClose }: { onClose?: () => void }) {
                     ref={showButton}
                     disabled={busy}
                     onClick={() => {
-                      if (timer.current === undefined) setDemo(demonstration(s));
+                      if (demo) closeDemo();
+                      else if (timer.current === undefined) setDemo(demonstration(s));
                     }}
                   >
-                    <Icon name="play" />
-                    Show me
+                    <Icon name={demo ? "close" : "play"} />
+                    {demo ? "My turn" : "Show me"}
                   </button>
                 </div>
-                <p>{step.detail}</p>
+                <p className="pv-detail">{step.detail}</p>
+                {preview && (
+                  <p className="pv-compact-hint">
+                    <strong>{preview.cue.title}</strong> {preview.cue.why}
+                  </p>
+                )}
               </div>
-              {s.message && (
+              {!demo && s.message && (
                 <div className="pv-note" role="status">
                   {s.message}
                 </div>
               )}
-              {step.kind === "choice" && (
-                <div className="pv-choices">
-                  {step.options.map((label, option) => (
-                    <button key={label} onClick={() => send({ type: "answer", option })}>
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {step.kind === "action" && (
-                <button className="pv-primary" onClick={() => send({ type: "operate", id: step.control ?? "confirm" })}>
-                  {step.button}
-                </button>
-              )}
-              {step.kind === "entry" && (
-                <form
-                  key={step.title}
-                  className="pv-entry"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    const reading = new FormData(event.currentTarget).get("reading");
-                    if (typeof reading === "string") send({ type: "enter", reading });
-                  }}
-                >
-                  <label>
-                    <input
-                      aria-label={step.title + " in " + step.unit}
-                      name="reading"
-                      inputMode="decimal"
-                      autoComplete="off"
-                      maxLength={8}
-                      placeholder="0.00"
-                    />
-                    <span>{step.unit}</span>
-                  </label>
-                  <button type="button" onClick={() => open("Job log")}>
-                    Job log
+              <div className="pv-task-controls" inert={!!demo}>
+                {step.kind === "choice" && (
+                  <div className="pv-choices">
+                    {step.options.map((label, option) => (
+                      <button
+                        key={label}
+                        data-demo-target={(action?.type === "answer" && action.option === option) || undefined}
+                        onClick={() => send({ type: "answer", option })}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {step.kind === "action" && (
+                  <button
+                    className="pv-primary"
+                    data-demo-target={action?.type === "operate" || undefined}
+                    onClick={() => send({ type: "operate", id: step.control ?? "confirm" })}
+                  >
+                    {step.button}
                   </button>
-                  <button className="pv-primary" type="submit">
-                    Record
-                  </button>
-                </form>
-              )}
-              {step.kind === "link" && (
-                <>
-                  <div className="pv-points" aria-label="Ring link terminals">
-                    {available(s)
-                      .filter((id) => /[12]$/.test(id))
-                      .map((point) => (
-                        <button
-                          key={point}
-                          aria-pressed={point === s.pending}
-                          className={point === s.pending ? "pv-r" : ""}
-                          onClick={() => send({ type: "link", point })}
-                        >
-                          {point}
-                        </button>
-                      ))}
-                  </div>
-                  <p>
-                    {s.pending ? "From " + s.pending + " · Choose the other end" : "Select the first end of the link."}
-                  </p>
-                </>
-              )}
-              {meter && (
-                <fieldset className="pv-meter" disabled={busy}>
-                  <div className="pv-reading">
-                    <div>
-                      <b>{indicator ? "Two-pole indicator" : "MFT  ·  " + s.mode}</b>
-                      <span>
-                        {busy ? (s.mode === "500 V" ? "Testing & discharging" : "Testing…") : testCaption(s, guided)}
-                      </span>
-                    </div>
-                    <output aria-live="polite">{busy ? "···" : status || "– – –"}</output>
-                  </div>
-                  {!indicator && (
-                    <div className="pv-modes" aria-label="Meter range">
-                      {modes.map((mode) => (
-                        <button key={mode} aria-pressed={mode === s.mode} onClick={() => send({ type: "mode", mode })}>
-                          {mode}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <div className="pv-leads">
-                    <LeadButton s={s} lead="red" send={send} />
-                    <LeadButton s={s} lead="black" send={send} />
-                    <button onClick={() => open("Test points")}>Points</button>
-                    <button onClick={() => send({ type: "park" })} disabled={!connected(s)}>
-                      Park
+                )}
+                {step.kind === "entry" && (
+                  <form
+                    key={step.title}
+                    className="pv-entry"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const reading = new FormData(event.currentTarget).get("reading");
+                      if (typeof reading === "string") send({ type: "enter", reading });
+                    }}
+                  >
+                    <label>
+                      <input
+                        aria-label={step.title + " in " + step.unit}
+                        name="reading"
+                        hidden={!!demo}
+                        inputMode="decimal"
+                        autoComplete="off"
+                        maxLength={8}
+                        placeholder="0.00"
+                      />
+                      {demo && <output>{action?.type === "enter" ? action.reading : "– – –"}</output>}
+                      <span>{step.unit}</span>
+                    </label>
+                    <button type="button" onClick={() => open("Job log")}>
+                      Job log
                     </button>
-                  </div>
-                  {step.kind === "null" ? (
-                    <div className="pv-row">
-                      <button onClick={() => send({ type: "short" })}>Join tips</button>
-                      <button className="pv-primary" onClick={() => send({ type: "null" })}>
-                        NULL
+                    <button className="pv-primary" type="submit">
+                      Record
+                    </button>
+                  </form>
+                )}
+                {step.kind === "link" && (
+                  <>
+                    <div className="pv-points" aria-label="Ring link terminals">
+                      {available(s)
+                        .filter((id) => /[12]$/.test(id))
+                        .map((point) => (
+                          <button
+                            key={point}
+                            aria-pressed={point === shown.pending}
+                            data-demo-target={preview?.cue.target === point || undefined}
+                            className={point === shown.pending ? "pv-r" : ""}
+                            onClick={() => send({ type: "link", point })}
+                          >
+                            {point}
+                          </button>
+                        ))}
+                    </div>
+                    <p>
+                      {shown.index > s.index
+                        ? "Link fitted."
+                        : shown.pending
+                          ? "From " + shown.pending + " · Choose the other end"
+                          : "Select the first end of the link."}
+                    </p>
+                  </>
+                )}
+                {meter && (
+                  <fieldset className="pv-meter" disabled={busy}>
+                    <div className="pv-reading">
+                      <div>
+                        <b>{indicator ? "Two-pole indicator" : "MFT  ·  " + shown.mode}</b>
+                        <span>
+                          {measuring
+                            ? shown.mode === "500 V"
+                              ? "Testing & discharging"
+                              : "Testing…"
+                            : preview
+                              ? preview.cue.title
+                              : testCaption(s, guided)}
+                        </span>
+                      </div>
+                      <output aria-live="polite">{measuring ? "···" : status || "– – –"}</output>
+                    </div>
+                    {!indicator && (
+                      <div className="pv-modes" aria-label="Meter range">
+                        {modes.map((mode) => (
+                          <button
+                            key={mode}
+                            aria-pressed={mode === shown.mode}
+                            onClick={() => send({ type: "mode", mode })}
+                          >
+                            {mode}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <div className="pv-leads">
+                      <LeadButton s={shown} lead="red" send={send} />
+                      <LeadButton s={shown} lead="black" send={send} />
+                      <button onClick={() => open("Test points")}>Points</button>
+                      <button
+                        data-demo-target={action?.type === "park" || undefined}
+                        onClick={() => send({ type: "park" })}
+                        disabled={!connected(shown)}
+                      >
+                        Park
                       </button>
                     </div>
-                  ) : (
-                    <div className="pv-row">
-                      {step.kind === "read" && step.range === "LOOP" && expected(s) && (
-                        <span className="pv-current">{prospective(step.pair, value)}</span>
-                      )}
-                      {!auto && !tripped(s) && (
-                        <button className={showRecord ? "" : "pv-primary"} onClick={() => send({ type: "test" })}>
-                          {showRecord ? "Retest" : "TEST"}
+                    {step.kind === "null" ? (
+                      <div className="pv-row">
+                        <button
+                          data-demo-target={action?.type === "short" || undefined}
+                          onClick={() => send({ type: "short" })}
+                        >
+                          Join tips
                         </button>
-                      )}
-                      {step.kind === "read" && ["Ω", "500 V"].includes(step.range) && expected(s) && (
-                        <button onClick={() => send({ type: "report" })}>Report fault</button>
-                      )}
-                      {showRecord && (
-                        <button className="pv-primary" onClick={() => send({ type: "record" })}>
-                          {indicator
-                            ? status === "No indication"
-                              ? "Confirm no indication"
-                              : "Confirm indication"
-                            : "Record"}
+                        <button
+                          className="pv-primary"
+                          data-demo-target={action?.type === "null" || undefined}
+                          onClick={() => send({ type: "null" })}
+                        >
+                          NULL
                         </button>
-                      )}
-                    </div>
-                  )}
-                </fieldset>
-              )}
-              {s.index === 0 && !s.resume && (
-                <button className="pv-full" onClick={() => open("New session")}>
-                  Try a hidden fault
-                </button>
-              )}
+                      </div>
+                    ) : (
+                      <div className="pv-row">
+                        {step.kind === "read" && step.range === "LOOP" && expected(shown) && (
+                          <span className="pv-current">{prospective(step.pair, value)}</span>
+                        )}
+                        {!auto && !tripped(shown) && (
+                          <button
+                            className={showRecord ? "" : "pv-primary"}
+                            data-demo-target={(action?.type === "test" && !showRecord) || undefined}
+                            onClick={() => send({ type: "test" })}
+                          >
+                            {showRecord ? "Retest" : "TEST"}
+                          </button>
+                        )}
+                        {step.kind === "read" && ["Ω", "500 V"].includes(step.range) && expected(shown) && (
+                          <button
+                            data-demo-target={(assessing && faultDetected) || undefined}
+                            onClick={() => send({ type: "report" })}
+                          >
+                            Report fault
+                          </button>
+                        )}
+                        {showRecord && (
+                          <button
+                            className="pv-primary"
+                            data-demo-target={(assessing && !faultDetected) || undefined}
+                            onClick={() => send({ type: "record" })}
+                          >
+                            {indicator
+                              ? status === "No indication"
+                                ? "Confirm no indication"
+                                : "Confirm indication"
+                              : "Record"}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </fieldset>
+                )}
+                {s.index === 0 && !s.resume && (
+                  <button className="pv-full" onClick={() => open("New session")}>
+                    Try a hidden fault
+                  </button>
+                )}
+              </div>
             </>
           )}
           <footer>
             <span>{storageError ? "Progress cannot be saved" : s.fault ? "Fault exercise" : "Simulation only"}</span>
-            <button onClick={() => open("Practice options")}>
+            <button disabled={!!demo} onClick={() => open("Practice options")}>
               <Icon name="help" />
               Controls &amp; scope
             </button>
