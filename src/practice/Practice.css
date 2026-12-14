@@ -242,7 +242,7 @@
 html.reduce-motion .pv button, html.reduce-motion .pv-progress i { transition: none; }
 html.reduce-motion .pv button:active:not(:disabled) { transform: none; }
 
-/* Keep the full height for the board on phones and in the native sheet. */
+/* Keep the full height for the board on phones and in the native view. */
 .practice-ios .pv { height: 100dvh; padding: 0 16px 8px; gap: 10px; }
 .practice-ios .pv-bar h1 { font-size: 1.15rem; font-weight: 600; letter-spacing: -.02em; }
 .practice-ios .pv-bar h1 span::after { content: none; }
@@ -278,6 +278,7 @@ html.reduce-motion .pv button:active:not(:disabled) { transform: none; }
   .pv-replay { margin: 0 0 6px; }
   .pv h2 { font-size: 1.25rem; font-weight: 600; letter-spacing: -.02em; margin: 2px 0 5px; }
   .pv p { font-size: .875rem; line-height: 1.4; margin-bottom: 10px; }
+  .pv-task-controls { margin-top: 10px; }
   .pv .pv-meter { gap: 6px; }
   .pv-reading { padding: 6px 11px; }
   .pv-reading span { font-size: .8125rem; }

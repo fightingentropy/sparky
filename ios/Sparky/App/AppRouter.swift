@@ -5,6 +5,7 @@ enum AppTab: String, CaseIterable, Hashable, Identifiable {
     case tools
     case notes
     case learn
+    case practice
     case exams
     case more
 
@@ -15,6 +16,7 @@ enum AppTab: String, CaseIterable, Hashable, Identifiable {
         case .tools: "Tools"
         case .notes: "Notes"
         case .learn: "Learn"
+        case .practice: "Practice"
         case .exams: "Exams"
         case .more: "More"
         }
@@ -25,6 +27,7 @@ enum AppTab: String, CaseIterable, Hashable, Identifiable {
         case .tools: "wrench.adjustable"
         case .notes: "doc.text"
         case .learn: "point.topleft.down.to.point.bottomright.curvepath"
+        case .practice: "cube"
         case .exams: "checklist"
         case .more: "ellipsis.circle"
         }
@@ -34,7 +37,21 @@ enum AppTab: String, CaseIterable, Hashable, Identifiable {
 @MainActor
 @Observable
 final class AppRouter {
-    var selectedTab: AppTab
+    var selectedTab: AppTab {
+        didSet {
+            if selectedTab == .practice && oldValue != .practice {
+                practiceOrigin = oldValue
+            }
+        }
+    }
+    private var practiceOrigin: AppTab?
+
+    /// Practice fills the screen. A cold launch may have no previous tab to return to.
+    func practiceReturnTab(in visibleTabs: [AppTab]) -> AppTab? {
+        if let practiceOrigin, visibleTabs.contains(practiceOrigin) { return practiceOrigin }
+        return visibleTabs.first { $0 != .practice }
+    }
+
     var pendingExamID: String?
     var pendingTestID: String?
     var pendingNoteID: String?

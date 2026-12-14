@@ -279,6 +279,7 @@ export function Practice({ onClose }: { onClose?: () => void }) {
   useEffect(() => {
     try {
       localStorage.setItem(saveKey, save(s));
+      setStorageError(false);
     } catch {
       setStorageError(true);
     }
@@ -404,6 +405,11 @@ export function Practice({ onClose }: { onClose?: () => void }) {
               {s.index + (complete ? 0 : 1)} / {steps.length}
             </button>
           </div>
+          {storageError && (
+            <div className="pv-note" role="alert">
+              Progress cannot be saved on this device.
+            </div>
+          )}
           {s.resume && (
             <div className="pv-replay">
               Replaying
@@ -643,7 +649,7 @@ export function Practice({ onClose }: { onClose?: () => void }) {
             </>
           )}
           <footer>
-            <span>{storageError ? "Progress cannot be saved" : s.fault ? "Fault exercise" : "Simulation only"}</span>
+            <span>{s.fault ? "Fault exercise" : "Simulation only"}</span>
             <button disabled={!!demo} onClick={() => open("Practice options")}>
               <Icon name="help" />
               Controls &amp; scope

@@ -2,14 +2,21 @@ import SwiftUI
 import WebKit
 
 struct PracticeView: View {
-    @Environment(\.dismiss) private var dismiss
+    let returnTab: AppTab?
+    @Environment(AppRouter.self) private var router
     @State private var failed = false
 
     var body: some View {
         VStack(spacing: 0) {
             SparkyPageHeader("Practice") {
-                SparkyHeaderButton(systemImage: "xmark") { dismiss() }
-                    .accessibilityLabel("Close Practice")
+                if let returnTab {
+                    SparkyHeaderButton(systemImage: "xmark") { router.selectedTab = returnTab }
+                        .accessibilityLabel("Close Practice")
+                        .accessibilityHint("Returns to \(returnTab.title)")
+                } else {
+                    // Settings must remain reachable when Practice is the only tab.
+                    SparkyAccountToolbarItem()
+                }
             }
             .padding(.horizontal, SparkyLayout.pageInset)
 

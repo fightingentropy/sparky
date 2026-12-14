@@ -8,7 +8,7 @@ The job is to check a new ring final circuit with two sockets. Choose **Start th
 
 Move the probes around the board and record your readings in the **Job log**. If you get stuck, **Show me** demonstrates the check on the same board. Select **My turn** to pick up where you left off.
 
-On iOS, open **Learn → Practice → 3D test board**. The board works offline and saves your session on that device.
+On iPhone and iPad, tap **Practice** in the bottom bar or open **Learn → 3D test board**. Both open the same offline board and resume your last completed step on that device.
 
 This is a simulation for supervised practice. The readings are illustrative and the job log can't certify an installation.
 

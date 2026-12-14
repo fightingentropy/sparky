@@ -9,7 +9,6 @@ struct LearnView: View {
 
     @State private var presentedNode: LearnSheetTarget?
     @State private var showingResetConfirmation = false
-    @State private var showingPractice = false
     /// Opens the Continue node's sheet once the scroll has settled; cancelled if the user moves on.
     @State private var continueTask: Task<Void, Never>?
 
@@ -52,8 +51,7 @@ struct LearnView: View {
 
                             Button {
                                 continueTask?.cancel()
-                                Haptics.selection()
-                                showingPractice = true
+                                router.selectedTab = .practice
                             } label: {
                                 LearnPracticeCard()
                             }
@@ -99,9 +97,6 @@ struct LearnView: View {
         .onDisappear { continueTask?.cancel() }
         .onChange(of: router.selectedTab) { _, tab in
             if tab != .learn { continueTask?.cancel() }
-        }
-        .fullScreenCover(isPresented: $showingPractice) {
-            PracticeView()
         }
         .sheet(item: $presentedNode) { target in
             LearnNodeSheet(

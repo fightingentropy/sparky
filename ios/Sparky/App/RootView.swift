@@ -14,6 +14,13 @@ struct RootView: View {
         NavigationPreferences.visibleTabs(from: hiddenTabsStorage)
     }
 
+    // Only run the 3D board while it's open. Learn can also open it when
+    // its tab bar button is hidden, without changing the user's preferences.
+    private var mountedTabs: [AppTab] {
+        let tabs = visibleTabs.filter { $0 != .practice }
+        return router.selectedTab == .practice ? tabs + [.practice] : tabs
+    }
+
     var body: some View {
         @Bindable var router = router
 
@@ -21,7 +28,7 @@ struct RootView: View {
         // alone can leave the last scrollable control behind a tab on iPhone.
         VStack(spacing: 0) {
             ZStack {
-                ForEach(visibleTabs) { tab in
+                ForEach(mountedTabs) { tab in
                     let isSelected = router.selectedTab == tab
                     tabContent(tab)
                         .environment(\.sparkyCurrentTab, tab)
@@ -65,7 +72,7 @@ struct RootView: View {
     }
 
     private var showsTabBar: Bool {
-        !keyboard.isVisible && !router.isTabBarHidden(for: router.selectedTab)
+        router.selectedTab != .practice && !keyboard.isVisible && !router.isTabBarHidden(for: router.selectedTab)
     }
 
     @ViewBuilder
@@ -77,6 +84,8 @@ struct RootView: View {
             NotesView()
         case .learn:
             LearnView()
+        case .practice:
+            PracticeView(returnTab: router.practiceReturnTab(in: visibleTabs))
         case .exams:
             ExamsView(contentStore: contentStore, progressStore: progressStore)
         case .more:
@@ -90,6 +99,6 @@ struct RootView: View {
 
     private func selectVisibleTabIfNeeded() {
         guard !visibleTabs.contains(router.selectedTab) else { return }
-        router.selectedTab = visibleTabs[0]
+        router.selectedTab = NavigationPreferences.preferredTab(from: hiddenTabsStorage)
     }
 }

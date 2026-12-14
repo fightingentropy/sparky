@@ -58,6 +58,23 @@ final class AppRouterTests: XCTestCase {
         XCTAssertEqual(router.pendingNoteID, "cheat-core-formulas")
     }
 
+    func testPracticeReturnsToItsOriginEvenWhenItsButtonIsHidden() {
+        let router = AppRouter(selectedTab: .notes)
+        router.selectedTab = .practice
+        XCTAssertEqual(router.practiceReturnTab(in: AppTab.allCases), .notes)
+
+        router.selectedTab = .learn
+        router.selectedTab = .practice
+        XCTAssertEqual(router.practiceReturnTab(in: [.tools, .learn]), .learn)
+        XCTAssertEqual(router.practiceReturnTab(in: [.practice, .exams]), .exams)
+    }
+
+    func testPracticeLaunchUsesAnotherVisibleTabForCloseOrOffersSettings() {
+        let router = AppRouter(selectedTab: .practice)
+        XCTAssertEqual(router.practiceReturnTab(in: [.practice, .more]), .more)
+        XCTAssertNil(router.practiceReturnTab(in: [.practice]))
+    }
+
     func testReselectingLearnResetsOnlyLearn() {
         let context = makeDefaults()
         defer { context.defaults.removePersistentDomain(forName: context.suiteName) }
