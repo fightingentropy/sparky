@@ -186,6 +186,9 @@ describe("initial verification exercise", () => {
     const measured = apply(connectedBond, { type: "test" });
     expect(display(measured)).toBe("0.03 Ω");
     expect(expected(measured)).toBe(true);
+    const unchanged = apply(measured, { type: "mode", mode: "Ω" });
+    expect(display(unchanged)).toBe("0.03 Ω");
+    expect(apply(unchanged, { type: "record" }).index).toBe(measured.index + 1);
     blocked(measured, { type: "report" });
     const moved = apply(measured, { type: "place", lead: "red", point: "RE" });
     expect(display(moved)).toBe("");
@@ -355,5 +358,16 @@ describe("revisiting completed checks", () => {
     const check = complete(restored, mftStart);
     const resumed = run(check, { type: "mode", mode: "Ω" }, { type: "short" }, { type: "null" });
     expect(resumed).toEqual(original);
+  });
+
+  it.each(["cpc", "insulation"] as const)("preserves the %s repair on replay through lead nulling", (fault) => {
+    const finished = complete({ ...start(fault), index: mftStart, repaired: true });
+    const earlier = apply(finished, { type: "revisit", index: mftStart - 1 });
+    expect(earlier.repaired).toBe(false);
+    const check = complete(restore(save(earlier)), mftStart);
+    expect(check).toEqual(apply(finished, { type: "revisit", index: mftStart }));
+    expect(complete(check)).toEqual(finished);
+    // Older saves could lose the repair when crossing into the meter checks.
+    expect(restore(save({ ...check, repaired: false }))).toEqual(check);
   });
 });
