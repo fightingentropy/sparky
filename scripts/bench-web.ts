@@ -8,7 +8,7 @@
  * first    first visit to / until the first question is on screen
  * board    first visit to /practice until the 3D board is drawn
  * offline  third visit to /, with the server gone, until the first question
- * once     whether / shows anything offline after a single visit
+ * once     whether / shows a page, not a blank screen, offline after one visit
  *
  * The phone is 393 x 852 with a 4x slower CPU, and 1.6 Mbps with 150 ms latency
  * while the server is up. Files are served with brotli on 127.0.0.1. Numbers are
@@ -46,18 +46,15 @@ function body(file: string): { bytes: Uint8Array; brotli: boolean } {
 }
 
 function serve(root: string) {
-  const sent = { bytes: 0, requests: 0 };
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
     fetch(request) {
       const path = decodeURIComponent(new URL(request.url).pathname);
-      sent.requests += 1;
       if (path.startsWith("/api/")) return Response.json({ error: "Not signed in" }, { status: 401 });
       const wanted = join(root, path);
       const isFile = wanted.startsWith(root) && existsSync(wanted) && statSync(wanted).isFile();
       const { bytes, brotli } = body(isFile ? wanted : join(root, "index.html"));
-      sent.bytes += bytes.length;
       return new Response(bytes, {
         headers: {
           "Content-Type": Bun.file(isFile ? wanted : join(root, "index.html")).type,
@@ -67,7 +64,7 @@ function serve(root: string) {
       });
     }
   });
-  return { url: `http://127.0.0.1:${server.port}`, sent, stop: () => server.stop(true) };
+  return { url: `http://127.0.0.1:${server.port}`, stop: () => server.stop(true) };
 }
 
 type Message = { id?: number; sessionId?: string; method?: string; params?: any; result?: any; error?: { message: string } };
@@ -142,6 +139,10 @@ async function visit(browser: Browser, context: string, url: string, ready: stri
   if (speed !== "full") await page("Emulation.setCPUThrottlingRate", { rate: 4 });
   if (speed === "phone") {
     await page("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: 200_000, uploadThroughput: 94_000 });
+    // Chrome does not slow the service worker down, so here it would take over
+    // within the first visit and hand the page its exam file at full speed and
+    // uncounted. On a slow phone it is ready only after the first question.
+    await page("Network.setBypassServiceWorker", { bypass: true });
   }
   await page("Page.addScriptToEvaluateOnNewDocument", {
     source: `(() => { const check = () => { if (${ready}) requestAnimationFrame(() => requestAnimationFrame(() => { window.__ready = performance.now(); })); else requestAnimationFrame(check); }; requestAnimationFrame(check); })()`
@@ -220,7 +221,7 @@ async function run(browser: Browser, scenario: string, build: string): Promise<S
   }
 }
 
-async function startsOfflineAfterOneVisit(browser: Browser, build: string): Promise<boolean> {
+async function showsPageOfflineAfterOneVisit(browser: Browser, build: string): Promise<boolean> {
   const server = serve(build);
   return withContext(browser, async (context) => {
     const online = await visit(browser, context, server.url, READY.question, "full");
@@ -272,8 +273,8 @@ try {
   }
   if (scenarios.includes("once")) {
     const results = [];
-    for (const build of builds) results.push((await startsOfflineAfterOneVisit(browser, build)) ? "yes" : "no");
-    console.log(`\nstarts offline after one visit: ${results.join(", ")}`);
+    for (const build of builds) results.push((await showsPageOfflineAfterOneVisit(browser, build)) ? "yes" : "no");
+    console.log(`\nshows a page offline after one visit: ${results.join(", ")}`);
   }
 } catch (error) {
   console.error(error);
