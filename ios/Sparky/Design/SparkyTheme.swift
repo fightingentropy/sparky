@@ -467,6 +467,7 @@ struct SparkyField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             SparkyEyebrow(text: title)
+                .minimumScaleFactor(0.85)
             HStack(spacing: 8) {
                 TextField("0", text: $text)
                     .keyboardType(.decimalPad)

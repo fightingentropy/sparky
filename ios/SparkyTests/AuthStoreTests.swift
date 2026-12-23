@@ -84,6 +84,20 @@ final class AuthAPIClientTests: XCTestCase {
         XCTAssertEqual(user.displayName, "electrician@example.com")
     }
 
+#if SPARKY_APP_STORE
+    func testStoreIgnoresPrivateMaterialsInAccountResponses() throws {
+        let json = #"""
+        {"id":"user-1","email":"electrician@example.com","nickname":"Sparky","materials":[
+          {"id":"book","title":"Test","url":"/api/materials/book"}
+        ]}
+        """#
+        let user = try JSONDecoder().decode(SparkyUser.self, from: Data(json.utf8))
+        XCTAssertEqual(user.displayName, "Sparky")
+        let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(user))
+        let profile = try XCTUnwrap(encoded as? [String: Any])
+        XCTAssertNil(profile["materials"])
+    }
+#else
     func testUserWithoutMaterialsHasAnEmptyShelf() throws {
         let user = try JSONDecoder().decode(
             SparkyUser.self,
@@ -140,6 +154,7 @@ final class AuthAPIClientTests: XCTestCase {
         XCTAssertNil(try material(url: "/api/auth/me").readingURL())
         XCTAssertNotNil(try material(url: "/api/materials/x").readingURL())
     }
+#endif
 
     func testBookReferenceReadsStoredPageAndSection() {
         let full = BookReference(storedValue: "68|2.6.7", bookTitle: "Guidance Note 3")
@@ -165,7 +180,9 @@ final class AuthAPIClientTests: XCTestCase {
         )
 
         XCTAssertEqual(user.id, "user-1")
+#if !SPARKY_APP_STORE
         XCTAssertEqual(user.materials, [])
+#endif
     }
 
     func testProfileCanExplicitlyClearAvatarWithoutTouchingNickname() async throws {

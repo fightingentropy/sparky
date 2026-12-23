@@ -1,3 +1,4 @@
+#if !SPARKY_APP_STORE
 import SwiftUI
 import WebKit
 
@@ -15,6 +16,50 @@ struct LibraryReaderTarget: Identifiable, Hashable {
             ref.section.map { "\(material.headline) · \($0)" } ?? "\(material.headline) · p. \(ref.page)"
         } ?? material.headline
         self.url = url
+    }
+}
+
+/// Opens the private reference for an exam question, if the account has one.
+struct QuestionBookLink: View {
+    let questionID: String
+
+    @Environment(ContentStore.self) private var contentStore
+    @Environment(AuthStore.self) private var authStore
+    @State private var openedBook: LibraryReaderTarget?
+
+    /// The first of the account's library books that covers the question, and where.
+    /// Only the admin account has library books, so this is nil for everyone else.
+    private var bookLink: (reference: BookReference, target: LibraryReaderTarget)? {
+        for material in authStore.user?.materials ?? [] {
+            guard let reference = contentStore.bookReference(materialID: material.id, questionID: questionID),
+                  let target = LibraryReaderTarget(material: material, reference: reference)
+            else { continue }
+            return (reference, target)
+        }
+        return nil
+    }
+
+    var body: some View {
+        if let bookLink {
+            Button {
+                Haptics.selection()
+                openedBook = bookLink.target
+            } label: {
+                Label("Read in the book", systemImage: "book")
+                    .labelStyle(.iconOnly)
+                    .font(.sparky(.caption, weight: .semibold))
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.circle)
+            .controlSize(.small)
+            .tint(Color.sparkyText)
+            .accessibilityIdentifier("exam.question.book-link")
+            .accessibilityLabel("Read about this in \(bookLink.reference.label)")
+            .accessibilityHint("Opens the book at that page")
+            .fullScreenCover(item: $openedBook) { target in
+                LibraryReaderSheet(target: target)
+            }
+        }
     }
 }
 
@@ -177,3 +222,4 @@ private struct LibraryWebView: UIViewRepresentable {
         }
     }
 }
+#endif

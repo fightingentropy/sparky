@@ -163,7 +163,7 @@ export const CHEAT_SHEET_SECTIONS: readonly CheatSheetSection[] = [
       "TN-C-S (PME): DNO neutral and earth combined as PEN to cut-out, split at consumer end; commonest UK arrangement.",
       "TT: DNO provides no earth; consumer's own earth electrode (rod) used. Common on rural/overhead supplies.",
       "IT: high-impedance earth, used where a first-fault must not trip (e.g. operating theatres). Requires insulation monitoring (BS 7671 Section 411.6).",
-      "Max Ze: TN-S 0.8 ohm, TN-C-S 0.35 ohm, TT max 200 ohm (typical TT requires RCD for fault protection).",
+      "For a question about external loop impedance (Ze), check which earthing arrangement and supply data the example gives you.",
       "TN-C-S supplies should now have a supplementary earth electrode to mitigate PEN faults (esp. EV chargers).",
       "On a PEN/open-PEN fault, neutral and all bonded metalwork rise to line potential - 'looks dead but is live'."
     ]
@@ -171,37 +171,12 @@ export const CHEAT_SHEET_SECTIONS: readonly CheatSheetSection[] = [
   {
     id: "cheat-course-earthing-bonding-sizing",
     title: "Earthing & bonding sizing",
-    summary: "Standard CSAs for earthing conductor and main protective bonding (BS 7671 Chapter 54).",
+    summary: "Identify which protective conductor the question asks you to size.",
     items: [
-      "Standard meter tails: 25 mm^2 line + 25 mm^2 N + 16 mm^2 earthing conductor.",
-      "Main protective bonding sized from Table 54.8 (typically 10 mm^2 with 25 mm^2 tails; 6 mm^2 was the older standard).",
-      "CPC sizing by Table 54.7: line up to 16 mm^2 -> CPC same size; 16-35 mm^2 -> CPC min 16 mm^2; >35 mm^2 -> CPC min half line.",
-      "Or calculate CPC adiabatically (Reg 543.1.3): S = sqrt(I^2 * t / k); k from Table 54.3 (Cu/PVC = 115).",
-      "Bonding to gas/water: connect within 600 mm of where the service enters, after the meter; loop conductor through clamps - do not cut.",
-      "Every BS 951 clamp must carry the 'Safety Electrical Connection - Do Not Remove' label.",
-      "Plastic incoming services (e.g. blue MDPE) are NOT extraneous-conductive-parts - no main bonding required."
-    ],
-    tables: [
-      {
-        title: "Table 54.7 CPC sizing, same material",
-        headers: ["Line conductor S", "Minimum CPC"],
-        rows: [
-          ["S <= 16 mm^2", "Same size as line"],
-          [">16 and <=35 mm^2", "16 mm^2"],
-          [">35 mm^2", "S / 2"]
-        ]
-      },
-      {
-        title: "Table 54.8 PME main bonding, copper",
-        headers: ["Supply neutral", "Main bonding"],
-        rows: [
-          ["<=35 mm^2", "10 mm^2"],
-          ["50 mm^2", "16 mm^2"],
-          ["70 or 95 mm^2", "25 mm^2"],
-          ["120 mm^2", "35 mm^2"],
-          [">=150 mm^2", "50 mm^2"]
-        ]
-      }
+      "Sketch the connection from the supply to the main earthing terminal. Label the earthing conductor, the main protective bonding and the circuit protective conductor (CPC).",
+      "For a CPC question, note the line conductor size and the material of both conductors. Check whether the question calls for a lookup or an adiabatic calculation.",
+      "For main bonding, identify the supply earthing arrangement and check which supply conductor the question gives you.",
+      "Use the applicable method in BS 7671 Chapter 54. Show your working and give the cross-sectional area in mm²."
     ]
   },
   {
@@ -213,54 +188,30 @@ export const CHEAT_SHEET_SECTIONS: readonly CheatSheetSection[] = [
       "1) All final circuits comply with disconnection times of Reg 411.3.2.",
       "2) All final circuits have 30 mA RCD additional protection (Reg 415.1.1).",
       "3) All extraneous-conductive-parts are connected to main protective bonding (Reg 411.3.1.2).",
-      "Sup. bonding conductor commonly 4 mm^2 G/Y where mechanically unprotected; sized via Table 54.8.",
+      "Check the supplementary bonding requirements in Chapter 54, including the effect of mechanical protection on conductor sizing.",
       "Sup. bonding doesn't need a dedicated path back to the MET - linking exposed and extraneous parts together is enough."
     ]
   },
   {
     id: "cheat-course-disconnection-times",
-    title: "Max disconnection times (Table 41.1)",
-    summary: "BS 7671 Table 41.1 disconnection-time limits for AC final and distribution circuits.",
+    title: "Maximum disconnection times",
+    summary: "Find the relevant time limit for a circuit in an exam question.",
     items: [
-      "Final circuit <=32 A fixed equipment OR <=63 A socket on TN, 230 V AC: 0.4 s (Reg 411.3.2.2).",
-      "Distribution circuits, or final circuits exceeding the above limits, on TN: 5 s (Reg 411.3.2.3).",
-      "Final circuit <=32 A fixed / <=63 A socket on TT: 0.2 s.",
-      "Distribution / larger final circuits on TT: 1 s.",
-      "'Instantaneous' for OCPDs in BS 7671 = 0.1 s.",
-      "Type B MCB Ia = 5xIn (e.g. 16 A B = 80 A); Type C = 10xIn; Type D = 20xIn.",
-      "Use Table 41.4 (0.4 s) when 411.3.2.2 applies (small final circuit/sockets); Table 41.2 (5 s) for distribution / larger circuits.",
-      "Table 41.3 covers MCBs/RCBOs (Type B/C/D); Table 41.5 covers RCDs on TT."
+      "Identify the earthing system and the nominal voltage to Earth.",
+      "Is this a distribution circuit or a final circuit? For a final circuit, note the rating and what it supplies.",
+      "Use those details to find the applicable requirement in BS 7671 Chapter 41. Check the scope of the clause before using a value.",
+      "Keep the required maximum time and the device’s actual operating time separate in your working."
     ]
   },
   {
     id: "cheat-course-zs-tables",
-    title: "Max Zs values & 80% rule",
-    summary: "Tabulated vs measured Zs and key values from Table 41.3 / GN3 Appendix A.",
+    title: "Earth fault loop impedance (Zs)",
+    summary: "Compare a calculated or measured Zs with the applicable maximum.",
     items: [
-      "Tabulated Zs (BS 7671 Table 41.3) is at operating temperature; for initial verification use 80% (max measured).",
-      "Max measured Zs = max tabulated Zs x 0.8 (cables cold on first energisation).",
-      "Read question for the word 'measured' - if present multiply tabulated by 0.8.",
-      "B32 example: tabulated 1.37 ohm; cold measured target 1.10 ohm.",
-      "Zs = Ze + R1+R2. Compare cold calculated Zs to the 80% target unless you separately apply a temperature correction.",
-      "On EICR (cables hot, in service) the tabulated Table 41.x values may be used; on initial verification use the 80% values.",
-      "Table 41.5 (TT): max Zs 30 mA = 1667, 100 mA = 500, 300 mA = 167, 500 mA = 100 ohm. Use I_dn in amps in RA x I_dn <= 50 V."
-    ],
-    tables: [
-      {
-        title: "MCB/RCBO Table 41.3 quick ref: tabulated / 80%",
-        headers: ["Rating", "Type B", "Type C", "Type D"],
-        rows: [
-          ["6 A", "7.28 / 5.82", "3.64 / 2.91", "1.82 / 1.46"],
-          ["10 A", "4.37 / 3.50", "2.19 / 1.75", "1.09 / 0.87"],
-          ["16 A", "2.73 / 2.18", "1.37 / 1.10", "0.68 / 0.55"],
-          ["20 A", "2.19 / 1.75", "1.09 / 0.87", "0.55 / 0.44"],
-          ["25 A", "1.75 / 1.40", "0.87 / 0.70", "0.44 / 0.35"],
-          ["32 A", "1.37 / 1.10", "0.68 / 0.55", "0.34 / 0.27"],
-          ["40 A", "1.09 / 0.87", "0.55 / 0.44", "0.27 / 0.22"],
-          ["50 A", "0.87 / 0.70", "0.44 / 0.35", "0.22 / 0.18"],
-          ["63 A", "0.69 / 0.55", "0.35 / 0.28", "0.17 / 0.14"]
-        ]
-      }
+      "In a simple radial circuit example, Zs = Ze + (R1 + R2). Ze is the external loop impedance. R1 and R2 are the line and protective conductor resistances.",
+      "Underline the protective device type and rating. Use the current BS 7671 Chapter 41 and the relevant device data to find the applicable limit.",
+      "Check the temperature assumptions for each value. Guidance Note 3 explains how to compare test readings with design values.",
+      "Keep the units in ohms throughout. If the question already gives a corrected limit, avoid applying the same correction twice."
     ]
   },
   {
@@ -311,163 +262,56 @@ export const CHEAT_SHEET_SECTIONS: readonly CheatSheetSection[] = [
   {
     id: "cheat-course-cable-design-sequence",
     title: "Cable design sequence",
-    summary: "BS 7671 / OSG Appendix F design steps using Ib, In, Iz, It and correction factors.",
+    summary: "Organise the information in a cable sizing question.",
     items: [
-      "Required relationship: Ib <= In <= Iz <= It (memory: 'Ibanezit').",
-      "Step 1: Ib = P/V (apply diversity for cookers etc., per OSG Appendix A Table A1).",
-      "Step 2: In = next standard rating up (BS EN 60898 sizes: 6/10/16/20/25/32/40/50/63 A; no 5/15/30 A).",
-      "Step 3: Identify reference method (B = in conduit; C = clipped direct; 100-103 = T&E in/under insulation).",
-      "Step 4: It >= In / (Ca x Cg x Ci x Cs x Cf). Cf = 0.725 only for BS 3036 rewireable fuses.",
-      "Step 5: Read It from BS 7671 Table 4D5 / OSG Table F6 (T&E with CPC).",
-      "Step 6: Volt drop check (mV/A/m x Ib x L /1000); 3% for lighting, 5% other (6.9 V / 11.5 V at 230 V).",
-      "If corrected Iz drops below In always size cable to In - the device can pass In through the cable continuously."
+      "Label the design current Ib, protective device rating In and installed cable capacity Iz. For a standard overload protection exercise, check Ib ≤ In ≤ Iz.",
+      "Sketch the route and mark changes in installation method, insulation, grouping and ambient temperature.",
+      "Use the cable type and reference method to locate the relevant data in BS 7671 Appendix 4. Work out which correction factors the question needs.",
+      "Check the voltage drop over the complete route. State the assumptions behind your choice of cable."
     ]
   },
   {
     id: "cheat-course-correction-factors",
-    title: "Correction factors Ca/Cg/Ci",
-    summary: "Common derating factors from OSG Appendix F / BS 7671 Appendix 4.",
+    title: "Correction factors Ca, Cg and Ci",
+    summary: "Recognise which conditions affect how easily a cable loses heat.",
     items: [
-      "Ca - ambient temp (Table 4B1/F1). 70 deg C cable: 25C=1.03, 30C=1.00, 35C=0.94, 40C=0.87.",
-      "Cg - grouping (Table 4C1/F3). E.g. 4 circuits enclosed = 0.65 (always include your own circuit in the count).",
-      "Ci - thermal insulation (Table F2/Appendix 4 p.423). Full surrounding = method 103 = approx half rating.",
-      "Cs/Cd - soil thermal resistivity / depth of burial (for buried cables).",
-      "Cable rating method 100 (T&E above plasterboard, insulation <=100 mm); 102 (touching insulation one side); 103 (fully surrounded).",
-      "Method C clipped-direct gives the highest rating; method 103 the lowest.",
-      "CCC factor applied for cables with >4 loaded cores."
-    ],
-    tables: [
-      {
-        title: "Ambient Ca, 70 deg C PVC cable",
-        headers: ["Ambient", "Ca"],
-        rows: [
-          ["25 deg C", "1.03"],
-          ["30 deg C", "1.00"],
-          ["35 deg C", "0.94"],
-          ["40 deg C", "0.87"],
-          ["45 deg C", "0.79"],
-          ["50 deg C", "0.71"],
-          ["55 deg C", "0.61"],
-          ["60 deg C", "0.50"]
-        ]
-      },
-      {
-        title: "Grouping Cg quick ref",
-        headers: ["Circuits", "Cg"],
-        rows: [
-          ["1", "1.00"],
-          ["2", "0.80"],
-          ["3", "0.70"],
-          ["4", "0.65"],
-          ["5", "0.60"],
-          ["6", "0.57"],
-          ["7", "0.54"],
-          ["8", "0.52"],
-          ["9", "0.50"],
-          ["12", "0.45"],
-          ["16", "0.41"],
-          ["20", "0.38"]
-        ]
-      }
+      "Ca accounts for ambient temperature. Check the cable insulation type and the temperature around the cable.",
+      "Cg accounts for grouping. Draw the cables together and identify which circuits the example includes in the group.",
+      "Ci accounts for thermal insulation. Note the length of cable affected and how much of it the insulation surrounds.",
+      "Look up the factors in the current BS 7671 Appendix 4 or the On-Site Guide. Check whether the selected reference method already accounts for a condition."
     ]
   },
   {
     id: "cheat-course-cable-resistance",
-    title: "Cable resistance at 20C",
-    summary: "Common copper conductor resistance values and R1+R2 pairs for quick expected readings.",
+    title: "Cable resistance and R1 + R2",
+    summary: "Use resistance per metre to estimate a reading for a radial circuit.",
     items: [
-      "Single conductor: resistance = mOhm/m x length / 1000.",
-      "Radial R1+R2: add line mOhm/m + CPC mOhm/m, then multiply by route length / 1000.",
-      "Example 6/2.5 mm^2 T&E at 45 m: (3.08 + 7.41) x 45 / 1000 = 0.47 ohm.",
-      "Hot PVC estimate: multiply cold R1+R2 by about 1.20 for 70C operation.",
-      "If measured continuity is materially higher than expected, check lead nulling, terminations, spurs, hidden joints and actual route length."
-    ],
-    tables: [
-      {
-        title: "Copper conductor resistance",
-        headers: ["CSA", "mOhm/m", "ohm/km"],
-        rows: [
-          ["1.0 mm^2", "18.10", "18.10"],
-          ["1.5 mm^2", "12.10", "12.10"],
-          ["2.5 mm^2", "7.41", "7.41"],
-          ["4.0 mm^2", "4.61", "4.61"],
-          ["6.0 mm^2", "3.08", "3.08"],
-          ["10 mm^2", "1.83", "1.83"],
-          ["16 mm^2", "1.15", "1.15"],
-          ["25 mm^2", "0.727", "0.727"],
-          ["35 mm^2", "0.524", "0.524"]
-        ]
-      },
-      {
-        title: "Common T&E R1+R2 per metre",
-        headers: ["Cable", "Line", "CPC", "R1+R2"],
-        rows: [
-          ["1.0/1.0", "18.10", "18.10", "36.20 mOhm/m"],
-          ["1.5/1.0", "12.10", "18.10", "30.20 mOhm/m"],
-          ["2.5/1.5", "7.41", "12.10", "19.51 mOhm/m"],
-          ["4.0/1.5", "4.61", "12.10", "16.71 mOhm/m"],
-          ["6.0/2.5", "3.08", "7.41", "10.49 mOhm/m"],
-          ["10/4.0", "1.83", "4.61", "6.44 mOhm/m"],
-          ["16/6.0", "1.15", "3.08", "4.23 mOhm/m"]
-        ]
-      }
+      "Take the conductor resistances from the question or the cable manufacturer’s data. Check the temperature and units before comparing values.",
+      "Add the line and CPC resistances per metre, then multiply by the one-way route length. This already includes both legs of the path.",
+      "If the data is in milliohms per metre and the length is in metres, divide the result by 1,000 to get ohms.",
+      "If a practice reading is higher than expected, review the assumed route length, temperature, connections and test lead resistance."
     ]
   },
   {
     id: "cheat-course-volt-drop",
-    title: "Volt drop calc & limits",
-    summary: "Voltage drop formulas and BS 7671 Appendix 4 / Reg 525 limits.",
+    title: "Voltage drop calculations",
+    summary: "Work out how much voltage a circuit loses along the cable route.",
     items: [
-      "Design formula: Vd = (mV/A/m x Ib x L) / 1000.",
-      "Verification formula (GN3 p.103): Vd = (R1 + Rn) x Ib x 1.2 (1.2 = operating-temp factor for 70 deg C PVC).",
-      "Limits per Appendix 12 / Reg 525: 3% lighting, 5% other circuits (LV public supply).",
-      "230 V single-phase: 3% = 6.9 V; 5% = 11.5 V. 400 V three-phase: 3% = 12 V; 5% = 20 V.",
-      "Limit applies from origin of installation - sum drops across distribution + final circuit.",
-      "Volt drop fix is a LARGER cable, never smaller."
-    ],
-    tables: [
-      {
-        title: "Typical single-phase PVC/T&E mV/A/m",
-        headers: ["CSA", "mV/A/m"],
-        rows: [
-          ["1.0 mm^2", "44"],
-          ["1.5 mm^2", "29"],
-          ["2.5 mm^2", "18"],
-          ["4.0 mm^2", "11"],
-          ["6.0 mm^2", "7.3"],
-          ["10 mm^2", "4.4"],
-          ["16 mm^2", "2.8"],
-          ["25 mm^2", "1.75"],
-          ["35 mm^2", "1.25"]
-        ]
-      }
+      "Choose the voltage drop coefficient for the cable and supply arrangement from the question, manufacturer’s data or BS 7671 Appendix 4.",
+      "For a coefficient in mV/A/m, multiply by the design current in amps and route length in metres. Divide by 1,000 to convert millivolts to volts.",
+      "Include the drop along any distribution circuit supplying the final circuit. Check which part of the route the question asks about.",
+      "To express the total as a percentage, divide by the nominal voltage and multiply by 100."
     ]
   },
   {
     id: "cheat-course-final-circuit-specs",
-    title: "Standard final circuits (App H)",
-    summary: "OSG App H Table 4.2.1 / BS 7671 Appendix 15 standard final circuit specs.",
+    title: "Ring and radial final circuits",
+    summary: "Use the circuit layout to recognise how the load connects to the distribution board.",
     items: [
-      "Ring final: 30/32 A, min 2.5 mm^2 T&E (1.5 mm^2 CPC), max 100 m^2 floor area, sockets only.",
-      "Radial socket 20 A: min 2.5 mm^2 T&E, max 50 m^2.",
-      "Radial socket 32 A: min 4 mm^2 T&E, max 75 m^2.",
-      "Lighting circuit: typically 6 A or 10 A on 1.0 or 1.5 mm^2 T&E; max 13 lamps at 100 W on a 6 A.",
-      "Spurs: only ONE unfused spur per ring socket; FCU (BS 1363) <=13 A allows multiple sockets downstream.",
-      "Cooker diversity (Table A1): first 10 A + 30% remainder + 5 A if socket in control unit.",
-      "Immersion 3 kW: 16 A MCB, 20 A DP local switch, heat-resistant flex to element."
-    ],
-    tables: [
-      {
-        title: "Common domestic final circuits",
-        headers: ["Circuit", "Device", "Cable", "Limit"],
-        rows: [
-          ["Ring final", "30/32 A", "2.5/1.5 T&E", "100 m^2 floor area"],
-          ["Socket radial", "20 A", "2.5/1.5 T&E", "50 m^2 floor area"],
-          ["Socket radial", "32 A", "4.0/1.5 T&E", "75 m^2 floor area"],
-          ["Lighting", "6 or 10 A", "1.0 or 1.5 T&E", "Load and volt drop check"],
-          ["Immersion", "16 A", "2.5 T&E typical", "Dedicated fixed load"]
-        ]
-      }
+      "Sketch a radial circuit from the protective device to the last outlet. Trace the path back from each outlet along the same route.",
+      "Now sketch a ring final circuit. Follow the conductors around the outlets and back to the same point at the board.",
+      "Mark any spurs separately. Does the drawing show a fused connection unit on the branch?",
+      "Check the assumptions about load, cable route and protection against the circuit example in the current On-Site Guide or BS 7671 Appendix 15."
     ]
   },
   {
@@ -479,8 +323,7 @@ export const CHEAT_SHEET_SECTIONS: readonly CheatSheetSection[] = [
       "LIVE: 5) Supply polarity. 6) Earth electrode resistance (if TT). 7) Ze. 8) Zs / PFC. 9) RCD test. 10) Phase sequence (3-ph). 11) Functional test. 12) Volt-drop verification.",
       "Always null/zero test leads before any continuity test.",
       "Disconnect both ends of bonding from MET when testing, to remove parallel paths.",
-      "Insulation values: <=500 V circuits test at 500 V DC, min 1 MOhm (investigate if <20 MOhm new).",
-      "SELV/PELV test at 250 V DC, min 0.5 MOhm. Above 500 V circuits: 1000 V DC, min 1 MOhm.",
+      "For insulation resistance questions, find the nominal circuit voltage and identify any SELV or PELV circuits. Use BS 7671 Part 6 to check the appropriate test voltage and minimum resistance.",
       "Continuity record HIGHEST value; insulation record LOWEST value.",
       "Earth electrode E1 (3-spike) - record AVERAGE of 3 readings within 5%."
     ]
@@ -507,7 +350,7 @@ export const CHEAT_SHEET_SECTIONS: readonly CheatSheetSection[] = [
     summary: "Test voltages, what to disconnect, L+N-link trick, parallel maths.",
     items: [
       "Disconnect/bypass: loads, lamps, dimmers, RCDs, electronic switches; close all MCBs and ordinary switches.",
-      "Single-phase: 3 tests - L-N, L-E, N-E. Three-phase: 10 tests (or condensed via Tables 2.10/2.11).",
+      "Draw the conductors in the example and mark each pair under consideration. Check the permitted test arrangements in the current Guidance Note 3.",
       "On a periodic, do NOT test L-N (sensitive equipment may be in service); record L-N as 'NV'.",
       "If something might still be connected: link L+N together, test to E - load is at same potential, not damaged.",
       "Whole-installation IR test only valid when no RCDs/RCBOs in circuit.",
@@ -523,10 +366,10 @@ export const CHEAT_SHEET_SECTIONS: readonly CheatSheetSection[] = [
     items: [
       "Three levels: User check; formal visual inspection; combined inspection and test.",
       "Class I: needs PCC + IR + functional test. Class II: IR + functional only (no CPC).",
-      "PCC pass: R measured <= 0.1 ohm + R (older equipment 0.5 ohm + R). R from Appendix 5 mOhm/m x length.",
-      "IR test at 500 V DC: Class I >= 1 MOhm, Class II >= 2 MOhm (L+N joined, tested to E).",
+      "When comparing protective conductor continuity readings, account for the resistance of the appliance lead.",
+      "Identify the equipment class and test method before looking up the applicable limit in the current IET Code of Practice.",
       "For voltage-sensitive equipment use protective conductor / touch current test instead of 500 V IR.",
-      "BS 1362 plug fuse size set by FLEX size (CoP page 80 table), NOT appliance wattage.",
+      "A plug fuse question may give both appliance power and flex size. Explain what the fuse protects.",
       "Test instruments to BS EN 61010 (safety) + BS EN 61557 (accuracy); leads to GS38 (probe tip 2-4 mm).",
       "V-forms: V1 asset register, V2 inspection record, V3 labels, V4 repair, V5 faulty register, V6 instrument accuracy.",
       "Inspection intervals set by risk assessment - labels do NOT show next-inspection date (equipment may move)."
@@ -535,17 +378,12 @@ export const CHEAT_SHEET_SECTIONS: readonly CheatSheetSection[] = [
   {
     id: "cheat-course-eicr-codes",
     title: "EICR codes (C1/C2/C3/FI)",
-    summary: "GN3 Table 3.5 / BPG4 - codes and example faults for periodic reports.",
+    summary: "Connect each observation to a risk before deciding how to classify it.",
     items: [
-      "C1 - Danger present (live parts touchable). Notify duty holder in writing without delay; make safe on discovery if possible.",
-      "C2 - Potentially dangerous. Urgent remedial action required. Renders EICR unsatisfactory.",
-      "C3 - Improvement recommended. Installation can still be classed satisfactory.",
-      "FI - Further Investigation required without delay (e.g. unidentified live circuit).",
-      "C1 examples: missing CU cover, smashed socket exposing live, damaged insulation accessible, incorrect supply polarity.",
-      "C2 examples: water pipe used as TT earth; bonding < required CSA; Zs > max with no RCD; broken ring; borrowed neutral; IR < 1 MOhm; no 30 mA RCD on ground-floor sockets; mixed MCB makes with thermal damage.",
-      "C3 examples: missing BS 951 'do not remove' label; no 30 mA RCD on first-floor sockets; old red/black colours; junction box with sheath stripped too far above ceiling.",
-      "BS 3036 rewireable fuse alone is NOT a fault if Zs is within max permitted. Missing busbar shroud (with CU cover in place) is NOT a C1/C2.",
-      "If unsure between two codes, give the WORSE one. Any C1 or C2 = unsatisfactory."
+      "Start with the evidence. What has the inspector observed, who could be affected and how could harm occur?",
+      "Compare a damaged accessory that exposes a live part with one that has only a cosmetic mark. What changes the urgency?",
+      "Use the current reporting guidance to distinguish present danger, potential danger, an improvement and a need for further investigation.",
+      "Write a short reason for your classification. Check the effect on the overall report against Guidance Note 3 and Best Practice Guide 4."
     ]
   },
   {
@@ -555,7 +393,7 @@ export const CHEAT_SHEET_SECTIONS: readonly CheatSheetSection[] = [
     items: [
       "EICR purpose (GN3 p.109): to determine whether the existing installation is safe for continued use.",
       "Customer defines extent (what to inspect) and limitations (no-go areas).",
-      "Sampling table (GN3 Table 3.3): main switchgear external 100%; internal not less than 20%; DBs not less than 25%; final accessories 10-100%; earthing/bonding 100%.",
+      "When revising sampling, use Guidance Note 3 to compare the scope of an external inspection with that of an internal inspection.",
       "Increase the sample size when a fault is found. Do not re-sample the same set.",
       "Mnemonic SAD COWS: Safety, Age, Damage, Corrosion, Overloading, Wear & tear, change of uSe.",
       "Use all 4 senses on a periodic (live, in service): sight, hearing, smell, touch.",
@@ -566,32 +404,23 @@ export const CHEAT_SHEET_SECTIONS: readonly CheatSheetSection[] = [
   {
     id: "cheat-course-bathroom-zones",
     title: "Bathroom & pool zones",
-    summary: "BS 7671 Section 701 / 702 zone definitions and IP requirements.",
+    summary: "Use a plan and a side view to locate equipment in a bathroom or pool question.",
     items: [
-      "Bathroom Zone 0: inside the tub/shower tray (<=0.1 m for permanent shower cubicle floor). Min IPX7.",
-      "Zone 1: above bath/shower up to 2.25 m above finished floor. Min IPX4.",
-      "Zone 2: 0.6 m horizontally from edge of zone 1, up to 2.25 m. Min IPX4. No zone 3.",
-      "Sockets prohibited within 2.5 m horizontally of edge of zone 1 (was 3 m pre-Amd 2). Must have 30 mA RCD.",
-      "Shaver sockets (BS EN 61558-2-5) permitted in zone 2 - electrically separated.",
-      "Pool Zone 0 (Section 702): inside the pool. Zone 1: above to 2.5 m. Zone 2: 2 m horizontal from zone 1.",
-      "EV charging (Section 722): IP44 = IPX4 + IP4X (EV equipment must meet both).",
-      "Marina / seashore (Section 709): waves require IPX6 (external influence AD6)."
+      "Identify the location first. BS 7671 Section 701 covers baths and showers. Section 702 covers swimming pools and similar locations.",
+      "Mark the relevant features on a sketch, including the finished floor, water outlets, fixed partitions and equipment.",
+      "Use the diagrams for that location in the current edition to check where the zone boundaries fall.",
+      "Once you have identified the zone, check the rules for the proposed equipment, its IP rating and the required protection."
     ]
   },
   {
     id: "cheat-course-iv-inspection-checklist",
-    title: "Inspection checklist (Appendix 6)",
-    summary: "BS 7671 Appendix 6 / GN3 Section 2.5 - what each heading covers.",
+    title: "Using an inspection checklist",
+    summary: "Relate an inspection observation to the right part of the schedule.",
     items: [
-      "Item 1: Condition of consumer's intake equipment (visual only - DNO own).",
-      "Item 2: Parallel/switched alternative supplies (PV, generators).",
-      "Item 3: Earthing & bonding (electrode, conductor, MET, main bonding, BS 951 labels).",
-      "Item 4: Basic protection (insulation, barriers/enclosures: top IP4X, sides/front/bottom IP2X).",
-      "Item 5: Other shock protection methods (SELV/PELV, double insulation, electrical separation).",
-      "Item 6: Additional protection (30 mA RCD, supplementary bonding only - ONLY two recognised forms).",
-      "Item 7: Distribution boards (cover, identification, labels).",
-      "Item 8: Final circuits (cable size/type/route, accessories, polarity, RCD requirement).",
-      "Item 9: Switching & isolation. Item 10: Current-using equipment. Item 11: Notices/labels/circuit charts. Item 12: Special locations (Part 7)."
+      "Use the current BS 7671 Appendix 6 model forms to find the schedule that matches the work described.",
+      "Trace the example installation from the intake to a final circuit. Where would you record the earthing arrangement, a missing label or a damaged enclosure?",
+      "Look for details that change the scope of the inspection, such as an alternative supply or a special location.",
+      "For each item, decide what evidence an inspector could obtain visually and what would require a test result."
     ]
   },
   {
@@ -627,36 +456,12 @@ export const CHEAT_SHEET_SECTIONS: readonly CheatSheetSection[] = [
   {
     id: "cheat-course-rcd-trip-times",
     title: "RCD trip-time test",
-    summary: "GN3 Table 2.17 trip-time limits and procedure.",
+    summary: "Read the device details and interpret a simulated test result.",
     items: [
-      "Test current = device's rated I_dn (30/100/300/500 mA). Same for all device sizes.",
-      "At 1/2 x I_dn: device must NOT trip.",
-      "At 1 x I_dn: must trip <=300 ms (general purpose). Test at 0 deg and 180 deg, record higher.",
-      "At 5 x I_dn: must trip <=40 ms (used in fault-finding only).",
-      "Then operate the integral test button - mechanical check only. Press AFTER electrical tests.",
-      "TT formula: RA x I_dn (in amps) <= 50 V. Convert mA to A (30 mA = 0.03 A).",
-      "Earth electrode resistance >200 ohm regarded as unstable regardless of formula compliance.",
-      "RCD warning notice (Reg 514.12) - test 6-monthly via test button (no longer mandatory in dwellings under latest amendment)."
-    ],
-    tables: [
-      {
-        title: "RCD test-time quick ref",
-        headers: ["Device", "0.5 x I_dn", "1 x I_dn", "5 x I_dn"],
-        rows: [
-          ["General type", "No trip within 2 s", "<=300 ms", "<=40 ms"],
-          ["S-type", "No trip within 2 s", "130-500 ms", "50-150 ms"]
-        ]
-      },
-      {
-        title: "TT maximum RA from RA x I_dn <= 50 V",
-        headers: ["RCD", "Max RA"],
-        rows: [
-          ["30 mA", "1667 ohm"],
-          ["100 mA", "500 ohm"],
-          ["300 mA", "167 ohm"],
-          ["500 mA", "100 ohm"]
-        ]
-      }
+      "Find the rated residual operating current, IΔn, on the device. Keep it separate from the load current rating.",
+      "Check whether the device has an intentional time delay and identify the test current used in the example.",
+      "Use the relevant device instructions and current Guidance Note 3 to interpret the result. Record the operating time in milliseconds.",
+      "Distinguish the built-in test button from a timed instrument test. Which one gives you a measured operating time?"
     ]
   },
   {
@@ -680,7 +485,7 @@ export const CHEAT_SHEET_SECTIONS: readonly CheatSheetSection[] = [
     summary: "Cable survival check and prospective fault current formulas.",
     items: [
       "Adiabatic equation (Reg 543.1.3, page 98/99): t = k^2 * S^2 / I^2, or S = sqrt(I^2 * t / k^2).",
-      "k from Table 54.3 for CPC checks. Cu/PVC = 115; Cu/90 deg C = 143.",
+      "Choose k from BS 7671 Chapter 54 for the conductor material, insulation and temperature assumptions in the question.",
       "If cable t > OCPD clearance time, the cable survives the fault (e.g. cable t = 2.3 s vs OCPD 0.1 s -> safe).",
       "PEFC = (U_0 x C_min) / Zs, with C_min = 0.95 (Reg 411.4.4).",
       "Recorded PFC (single-phase) = HIGHER of PEFC and PSCC. Three-phase rule of thumb: highest L-N PSCC x 2.",
@@ -749,16 +554,13 @@ export const CHEAT_SHEET_SECTIONS: readonly CheatSheetSection[] = [
   },
   {
     id: "cheat-course-diversity",
-    title: "Diversity & max demand",
-    summary: "OSG Appendix A practical diversity rules.",
+    title: "Diversity and maximum demand",
+    summary: "Explain why the connected load and the expected peak demand may differ.",
     items: [
-      "Cooker (household): first 10 A + 30% of remainder + 5 A if socket in control unit.",
-      "Lighting (modern method): 66% of total connected load (LED-friendly). Old: 100 W per lampholder.",
-      "Immersion / instant water heater: 100% of full load.",
-      "Sockets/general purpose: 100% of largest, 40% of remainder (varies by Table A1/A2).",
-      "Manufacturer's instructions take precedence: if appliance states 16 A supply, supply 16 A regardless of diversity.",
-      "Diversity is NOT applied to showers (full load when on).",
-      "Always re-check max demand against intake capacity (typically 100 A single-phase) when adding circuits."
+      "List the loads in the example and identify which could run together. Look for any controls that prevent simultaneous use.",
+      "Check whether the question is about one appliance, one circuit or the whole installation.",
+      "If the exercise specifies the On-Site Guide, check the scope and assumptions in Appendix A for the premises and load type.",
+      "Show the allowance for each group of loads separately. Compare the resulting demand with the supply capacity given in the question."
     ]
   },
   {
@@ -772,7 +574,7 @@ export const CHEAT_SHEET_SECTIONS: readonly CheatSheetSection[] = [
       "Three signatories: Designer, Constructor (installer), Inspector. Client does NOT sign.",
       "ONE intake = ONE EIC, with as many schedules as there are DBs.",
       "Designer recommends next inspection on EIC; Inspector decides on EICR.",
-      "Suggested intervals (GN3 Ch.3): owner-occupied dwelling 10 yr; rented dwelling 5 yr; commercial 5 yr.",
+      "For an inspection interval question, identify how the premises are used and check the applicable legal requirements and current Guidance Note 3.",
       "Don't write 'Safe for continued use' on an EIC - that wording belongs on EICRs.",
       "'Limitation' belongs on EICR, not EIC. Never leave 'Departures' or 'Comments on existing installation' blank."
     ]

@@ -48,7 +48,9 @@ Erlin Hoxha owns the practice questions. Questions marked `needsEditorialConfirm
 
 ## Private study library
 
-Only the admin account sees the **Materials** shelf in Learn and the book links in exams. The books stay in the private `sparky-library` R2 bucket, outside the repository, static assets and app bundle.
+The [App Store archive workflow](../.github/workflows/app-store-archive.yml) sets `SPARKY_APP_STORE` in `SWIFT_ACTIVE_COMPILATION_CONDITIONS`. Swift omits the **Materials** shelf, private reader and exam book links for every account. The app ignores the account service’s optional `materials` field. The shared content manifest still includes the question-to-page index for integrity checks.
+
+Local development, Mac mini builds and the web app keep the private library for the admin account. The books stay in the private `sparky-library` R2 bucket, outside the repository, static assets and app bundle.
 
 [The materials endpoint](../functions/api/materials/%5Bid%5D.ts) checks access against [the admin list](../src/userAccess.ts). The web client exchanges its token at `POST /api/materials/session` for a short-lived HttpOnly cookie so a book can open in a separate tab. The iOS reader sends the token directly.
 

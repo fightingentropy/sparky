@@ -1,5 +1,6 @@
 import Foundation
 
+#if !SPARKY_APP_STORE
 /// A private study material from the admin's library (the Learn tab's Materials shelf and
 /// the book link on exam questions). The file is not in the app: the account service serves
 /// it at `url`, to the admin account only.
@@ -56,18 +57,21 @@ extension LibraryMaterial {
         .flatMap { try? JSONDecoder().decode([LibraryMaterial].self, from: Data($0.utf8)) }
 }
 #endif
+#endif
 
 struct SparkyUser: Codable, Equatable, Identifiable, Sendable {
     let id: String
     let email: String
     let nickname: String?
     let avatar: String?
+#if !SPARKY_APP_STORE
     /// Private library shelf. Empty unless the account has library access.
     var materials: [LibraryMaterial] = []
 
     private enum CodingKeys: String, CodingKey {
         case id, email, nickname, avatar, materials
     }
+#endif
 
     var displayName: String {
         let trimmedNickname = nickname?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -79,6 +83,7 @@ struct SparkyUser: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+#if !SPARKY_APP_STORE
 extension SparkyUser {
     // In an extension so the memberwise initialiser stays. The shelf is optional and
     // decoded leniently: an older API, or an entry this build can't read, must never
@@ -92,6 +97,7 @@ extension SparkyUser {
         materials = (try? container.decodeIfPresent([LibraryMaterial].self, forKey: .materials)) ?? []
     }
 }
+#endif
 
 struct AuthSession: Equatable, Sendable {
     let token: String

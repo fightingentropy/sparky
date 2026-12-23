@@ -17,30 +17,32 @@ struct RootView: View {
     var body: some View {
         @Bindable var router = router
 
-        // Every tab stays alive so navigation and scroll state survive switching (as in Rota).
-        ZStack {
-            ForEach(visibleTabs) { tab in
-                let isSelected = router.selectedTab == tab
-                tabContent(tab)
-                    .environment(\.sparkyCurrentTab, tab)
-                    .id(router.tabResetTokens[tab, default: 0])
-                    // Hidden pages stay alive but shouldn't compete for status-bar scroll-to-top.
-                    .scrollDisabled(!isSelected)
-                    .opacity(isSelected ? 1 : 0)
-                    .allowsHitTesting(isSelected)
-                    .accessibilityHidden(!isSelected)
+        // Reserve the bar's height outside the navigation stacks. A safe-area inset
+        // alone can leave the last scrollable control behind a tab on iPhone.
+        VStack(spacing: 0) {
+            ZStack {
+                ForEach(visibleTabs) { tab in
+                    let isSelected = router.selectedTab == tab
+                    tabContent(tab)
+                        .environment(\.sparkyCurrentTab, tab)
+                        .id(router.tabResetTokens[tab, default: 0])
+                        // Keep navigation and scroll state alive when switching tabs.
+                        .scrollDisabled(!isSelected)
+                        .opacity(isSelected ? 1 : 0)
+                        .allowsHitTesting(isSelected)
+                        .accessibilityHidden(!isSelected)
+                }
             }
-        }
-        .background(SparkyBackdrop())
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             if showsTabBar {
                 SparkyTabBar(tabs: visibleTabs, selection: $router.selectedTab) { tab in
                     Haptics.selection()
                     router.reselect(tab)
                 }
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .background(SparkyBackdrop())
         .animation(.snappy(duration: 0.3), value: showsTabBar)
         .onChange(of: router.selectedTab) { _, _ in Haptics.selection() }
         .onChange(of: hiddenTabsStorage) { _, _ in selectVisibleTabIfNeeded() }

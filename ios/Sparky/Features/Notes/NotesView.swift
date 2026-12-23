@@ -22,7 +22,7 @@ struct NotesView: View {
 
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {
-                        SparkyPageHeader("Notes", subtitle: "Formulas, tables and standards to keep close") {
+                        SparkyPageHeader("Notes", subtitle: "Formulas, definitions and revision notes") {
                             SparkyHeaderButton(
                                 systemImage: showsSavedOnly ? "bookmark.fill" : "bookmark",
                                 isActive: showsSavedOnly
@@ -35,7 +35,7 @@ struct NotesView: View {
                             .accessibilityValue(showsSavedOnly ? "Saved notes only" : "All notes")
                             SparkyAccountToolbarItem()
                         }
-                        SparkySearchField(prompt: "Search notes, formulas and tables", text: $searchText)
+                        SparkySearchField(prompt: "Search notes and formulas", text: $searchText)
                         NotesOverview(
                             totalCount: contentStore.notes.count,
                             savedCount: studyState.savedNoteIDs.count

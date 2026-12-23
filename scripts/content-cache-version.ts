@@ -13,7 +13,7 @@ export const CONTENT_CACHE_INPUT_PATHS = [
   "src/examContentSource.ts",
   "src/examExplanationEnhancements.ts",
   "src/examOptionExplanations.ts",
-  "src/examSolutionTables.ts",
+  "src/examCitations.ts",
   "src/fundamentalInspectionExam.ts",
   "src/initialVerificationExam.ts",
   "src/learnOutline.ts",

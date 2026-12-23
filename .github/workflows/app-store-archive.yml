@@ -26,7 +26,15 @@ jobs:
       - name: Archive with stable Xcode without signing credentials
         run: |
           xcodebuild -version
-          xcodebuild archive -project ios/Sparky.xcodeproj -scheme Sparky -configuration Release -destination 'generic/platform=iOS' -archivePath ios/build/Sparky-AppStore.xcarchive CODE_SIGNING_ALLOWED=NO
+          xcodebuild archive -project ios/Sparky.xcodeproj -scheme Sparky -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath ios/build/Sparky-AppStore.xcarchive \
+            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) SPARKY_APP_STORE' CODE_SIGNING_ALLOWED=NO
+          binary=ios/build/Sparky-AppStore.xcarchive/Products/Applications/Sparky.app/Sparky
+          test -s "$binary"
+          if LC_ALL=C grep -aFq -e '/api/materials/' -e 'learnMaterialsOpen' -e 'exam.question.book-link' "$binary"; then
+            echo "::error::The App Store executable contains private library features."
+            exit 1
+          fi
           ditto -c -k --sequesterRsrc --keepParent ios/build/Sparky-AppStore.xcarchive ios/build/Sparky-AppStore.xcarchive.zip
       - uses: actions/upload-artifact@v4
         with:

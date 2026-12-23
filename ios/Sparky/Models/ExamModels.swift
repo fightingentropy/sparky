@@ -98,29 +98,6 @@ struct ExamOptionFeedbackMap: Codable, Hashable, Sendable {
     }
 }
 
-enum ExamSolutionSourceStatus: String, Codable, Hashable, Sendable {
-    case verified
-    case sourceCitation = "source-citation"
-}
-
-struct ExamSolutionSource: Codable, Hashable, Sendable {
-    let publication: String
-    let edition: String
-    let locator: String
-    let url: URL?
-    let licence: String
-    let status: ExamSolutionSourceStatus
-    let verifiedOn: String?
-}
-
-struct ExamSolutionTable: Codable, Hashable, Sendable {
-    let title: String
-    let columns: [String]
-    let rows: [[String]]
-    let source: ExamSolutionSource
-    let note: String?
-}
-
 struct ExamQuestion: Codable, Hashable, Identifiable, Sendable {
     let id: String
     let number: Int
@@ -130,7 +107,6 @@ struct ExamQuestion: Codable, Hashable, Identifiable, Sendable {
     let optionImageURLs: ExamOptionImages?
     let answer: ExamChoice
     let explanation: String
-    let solutionTables: [ExamSolutionTable]?
     let preserveChoices: Bool?
     let optionFeedback: ExamOptionFeedbackMap
     var sourceIDs: [String]? = nil
@@ -144,7 +120,6 @@ struct ExamQuestion: Codable, Hashable, Identifiable, Sendable {
         case optionImageURLs = "optionImageUrls"
         case answer
         case explanation
-        case solutionTables
         case preserveChoices
         case optionFeedback
         case sourceIDs = "sourceIds"

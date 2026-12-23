@@ -262,13 +262,13 @@ export const LEARN_COPY: Record<string, LearnCopy> = {
     summary: "Resistivity (ρ) is how strongly a material resists current, measured on a standard-sized sample. Resistance rises with a conductor’s length and falls as its area increases.",
     points: [
       "R = ρL ÷ A: double the length and resistance doubles; double the cross-sectional area (CSA) and it halves.",
-      "Copper at 20 °C: 2.5 mm² is 7.41 mΩ/m and 1.5 mm² is 12.10 mΩ/m.",
+      "Compare the line and CPC resistances per metre at the same temperature. A thinner copper conductor has a higher resistance per metre.",
       "Copper’s resistance rises with temperature; estimate hot PVC cable at about 1.2 × the 20 °C value.",
       "Expected R1 + R2 (line plus circuit protective conductor, CPC) = (line mΩ/m + CPC mΩ/m) × length ÷ 1000."
     ],
     watchFor: [
       "In R = ρL ÷ A, ρ in Ω·m needs length in m and area in m², not mm².",
-      "Table values are in mΩ/m; divide by 1000 to get the answer in ohms."
+      "If the question gives resistance in mΩ/m, multiply by the length in metres and divide by 1000 to get ohms."
     ]
   },
   "dc-circuits": {
@@ -572,7 +572,7 @@ export const LEARN_COPY: Record<string, LearnCopy> = {
       "Design follows Ib ≤ In ≤ Iz: design current, then device rating, then cable capacity after correction factors.",
       "Every circuit must also pass volt drop and disconnection time checks, not just current rating.",
       "Apply diversity to estimate maximum demand, but never to showers: they draw full load when on.",
-      "Fixed loads get a dedicated circuit, e.g. a 3 kW immersion heater on a 16 A device with a 20 A double-pole switch.",
+      "For a fixed load such as an immersion heater, check the appliance rating and the manufacturer’s supply requirements.",
       "Socket outlets rated up to 32 A need 30 mA RCD protection, which BS 7671 calls additional protection."
     ],
     watchFor: [
@@ -583,7 +583,7 @@ export const LEARN_COPY: Record<string, LearnCopy> = {
   "circuits-ring": {
     summary: "A ring final starts and finishes at the same protective device, so current shares two paths to each socket. It's the classic UK socket circuit.",
     points: [
-      "Standard ring: 30/32 A device, 2.5/1.5 mm² T&E, serving up to 100 m² of floor area.",
+      "Use the On-Site Guide to check the device rating, cable size and floor area together for the ring in the question.",
       "Each ring socket may feed one unfused spur; a fused connection unit (≤ 13 A) can supply several sockets beyond it.",
       "Both ends of each conductor share a terminal: line ends together at the device, neutrals together, CPCs together.",
       "Ring test step 1 measures each loop end to end: r1 (line), rn (neutral) and r2 (CPC); for 2.5/1.5 mm², r2 ≈ 1.67 × r1."
@@ -596,8 +596,8 @@ export const LEARN_COPY: Record<string, LearnCopy> = {
   "circuits-radial": {
     summary: "A radial runs out from the device and ends at the last point. It's simpler to install, test and fault-find than a ring, and suits sockets and fixed loads.",
     points: [
-      "20 A socket radial: 2.5 mm² T&E, up to 50 m² of floor area.",
-      "32 A socket radial: 4 mm² T&E, up to 75 m² of floor area.",
+      "Sketch the route from the protective device to the last socket and mark the loads along it.",
+      "Compare the proposed radial with the On-Site Guide’s standard arrangements. Check both the floor area served and the cable installation method.",
       "A break in a radial cuts off every point beyond it, so the fault shows up straight away instead of hiding as it can in a ring.",
       "The furthest point gives the highest R1+R2 (line plus CPC resistance), which is the value used to check Zs."
     ],
@@ -606,11 +606,11 @@ export const LEARN_COPY: Record<string, LearnCopy> = {
     ]
   },
   "circuits-lighting": {
-    summary: "Lighting circuits are radials, usually on 6 A or 10 A devices with 1.0 or 1.5 mm² T&E, wired by loop-in at ceiling roses or through junction boxes.",
+    summary: "Lighting circuits are radials. A drawing may show the supply looped from one ceiling rose to the next or distributed through junction boxes.",
     points: [
       "The switch breaks the line conductor; the switched line runs back to the lamp, with the neutral going direct.",
       "Two-way switching uses 3-core and CPC between switches; an intermediate switch fits between two two-way switches.",
-      "Lighting volt drop is limited to 3% (6.9 V at 230 V), tighter than the 5% for other circuits.",
+      "Check which voltage drop limit applies to the lighting circuit in BS 7671 Appendix 4.",
       "Final circuits supplying luminaires in dwellings need 30 mA RCD protection."
     ],
     watchFor: [
@@ -621,7 +621,7 @@ export const LEARN_COPY: Record<string, LearnCopy> = {
   "circuits-cooker-shower": {
     summary: "Cookers and electric showers are large fixed loads, so each has its own radial, a local double-pole isolator and cable sized for its demand.",
     points: [
-      "Cooker diversity: the first 10 A, plus 30% of the remainder, plus 5 A if the control unit has a socket.",
+      "For cooker diversity, check the household cooking appliance entry in the On-Site Guide. Look for a socket on the control unit.",
       "Size the shower circuit for its full rated load using I = P ÷ V: a 9.5 kW shower draws about 41 A at 230 V.",
       "Fit the shower isolator outside the bathroom zones, or use a ceiling pull-cord switch.",
       "Circuits serving a bathroom need 30 mA RCD protection, including the shower circuit."
@@ -817,7 +817,7 @@ export const LEARN_COPY: Record<string, LearnCopy> = {
     points: [
       "Electrode resistance is usually too high for a fuse or MCB to clear an earth fault in time, so RCDs provide fault protection.",
       "Meet RA × IΔn ≤ 50 V, where RA is the electrode plus protective conductor resistance and IΔn the RCD rating in amps.",
-      "For a 30 mA RCD the formula allows up to 1667 Ω, but an electrode reading above 200 Ω may not be stable."
+      "An electrode reading can change with soil conditions. Explain why a single result inside the calculated limit may still need investigation."
     ],
     watchFor: [
       "Relying on a metal water or gas pipe as the electrode; it is not an acceptable earth electrode (C2 on an EICR)."
@@ -883,10 +883,10 @@ export const LEARN_COPY: Record<string, LearnCopy> = {
   "bonding-sizing": {
     summary: "Protective conductor sizes come from the tables in BS 7671 Chapter 54 or from the adiabatic equation.",
     points: [
-      "Table 54.7: CPC same as line up to 16 mm²; 16 mm² for lines over 16 up to 35 mm²; half the line above 35 mm².",
-      "Adiabatic check (Reg 543.1.3): S = √(I²t) ÷ k, with k = 115 for copper in PVC cable (Table 54.3).",
-      "On TN-S and TT, main bonding is at least half the earthing conductor, minimum 6 mm²; a 16 mm² earthing conductor needs 10 mm².",
-      "PME supplies use Table 54.8 by neutral size: 10 mm² for neutrals up to 35 mm², 16 mm² for 50 mm²."
+      "For Table 54.7, identify the line conductor’s cross-sectional area and check the materials of both conductors.",
+      "For the adiabatic check in Reg 543.1.3, use S = √(I²t) ÷ k. Check the conductor and insulation before selecting k.",
+      "Distinguish the earthing conductor from the main bonding conductor in the drawing. They perform different jobs.",
+      "For PME bonding, identify the supply neutral size before consulting Table 54.8."
     ],
     watchFor: [
       "T&E CPCs are often smaller than the line (2.5/1.5 mm²), so prove them by the adiabatic equation or OSG tables, not Table 54.7."
@@ -921,9 +921,9 @@ export const LEARN_COPY: Record<string, LearnCopy> = {
   "devices-mcbs": {
     summary: "An MCB trips thermally on overload and magnetically on high fault current. Its type sets the current that trips it instantly.",
     points: [
-      "Type B is certain to trip instantly at 5 × In (its rated current), Type C at 10 × In and Type D at 20 × In.",
+      "For the same rated current, a Type D breaker needs more current to trip magnetically than a Type B. Compare their curves in Appendix 3.",
       "Type B suits general domestic circuits; C and D ride through inrush from motors, transformers and large lighting loads.",
-      "Common ratings (BS EN 60898): 6, 10, 16, 20, 25, 32, 40, 50 and 63 A."
+      "In a marking such as B32, B identifies the characteristic and 32 gives the rated current in amps."
     ],
     watchFor: [
       "Swapping to Type C or D to stop nuisance tripping without checking Zs is within that type's lower maximum."
@@ -995,25 +995,25 @@ export const LEARN_COPY: Record<string, LearnCopy> = {
   "shock-disconnection-times": {
     summary: "BS 7671 Table 41.1 sets how fast an earth fault must be cleared. The limit depends on the earthing system and the type of circuit.",
     points: [
-      "TN, 230 V: 0.4 s for final circuits up to 63 A with sockets, or up to 32 A supplying only fixed equipment.",
-      "TN distribution circuits, and final circuits above those limits: 5 s.",
-      "TT: 0.2 s for those final circuits, and 1 s for distribution or larger circuits.",
-      "Once fault current reaches Ia, an MCB trips within 0.1 s, so Table 41.3 gives one maximum Zs for both 0.4 s and 5 s."
+      "Identify the earthing system and the nominal voltage to earth in the question.",
+      "Decide whether the circuit supplies sockets, fixed equipment or another distribution board.",
+      "Use Regulation 411.3.2 to check whether Table 41.1 applies to that circuit and rating.",
+      "For a breaker covered by Table 41.3, match the rating and characteristic before checking the maximum Zs."
     ],
     watchFor: [
-      "Applying TN times to a TT installation; TT final circuits need 0.2 s, normally achieved by an RCD."
+      "Check the TN or TT heading each time you change examples. The same circuit can have a different time limit on another supply."
     ]
   },
   "shock-max-zs": {
     summary: "Each device has a maximum Zs that guarantees it disconnects in time. Compare your measured or calculated Zs against it.",
     points: [
       "Table 41.3 covers MCBs and RCBOs; its values are at conductor operating temperature.",
-      "For a cold test at initial verification use 80% of the tabulated value, e.g. B32: 1.37 Ω becomes 1.10 Ω.",
-      "Type C limits are about half of Type B's for the same rating, and Type D about half again.",
-      "For RCDs on TT, Table 41.5 applies: 1667 Ω for 30 mA, 167 Ω for 300 mA."
+      "For an initial verification question, check whether it asks for a maximum at operating temperature or a comparison with a cold reading.",
+      "Compare two breakers with the same current rating but different trip characteristics. Which needs more fault current to disconnect in time?",
+      "For a TT example using an RCD, identify the rated residual current before consulting Table 41.5."
     ],
     watchFor: [
-      "Comparing a measured initial-verification reading with the tabulated value; when a question says 'measured', apply 80%."
+      "Check the source of any limit supplied with the question. A value already adjusted for temperature needs no further adjustment."
     ]
   },
   "shock-additional-rcd": {
@@ -1122,7 +1122,7 @@ export const LEARN_COPY: Record<string, LearnCopy> = {
     points: [
       "Ib ≤ In: the device must carry the design current without operating.",
       "In ≤ Iz: Iz, the cable's capacity after correction factors, must be at least the device rating In.",
-      "Choose In as the next standard MCB rating up: 6, 10, 16, 20, 25, 32, 40, 50 or 63 A.",
+      "Choose an available device rating that satisfies both inequalities. Check it against the device data in the question.",
       "Minimum tabulated rating: It ≥ In ÷ (Ca × Cg × Ci × Cs × Cf), using only the factors that apply."
     ],
     watchFor: [
@@ -1133,8 +1133,8 @@ export const LEARN_COPY: Record<string, LearnCopy> = {
   "sizing-diversity": {
     summary: "Not everything runs at full load at once. Diversity lets you size supplies and some circuits for realistic maximum demand, using the On-Site Guide Appendix A rules.",
     points: [
-      "Household cooker: first 10 A, plus 30% of the remainder, plus 5 A if the control unit has a socket.",
-      "Example: a 12 kW cooker draws about 52 A, so 10 + 0.3 × 42 = 22.6 A with no socket.",
+      "For a household cooker, identify the full-load current and whether the cooker control unit has a socket.",
+      "A 12 kW resistive load at 230 V draws about 52 A at full power. Use the relevant Appendix A entry to work out the demand allowance.",
       "Immersion heaters are taken at 100% of full load.",
       "The manufacturer's stated supply requirement overrides any diversity allowance."
     ],
@@ -1146,22 +1146,22 @@ export const LEARN_COPY: Record<string, LearnCopy> = {
   "sizing-correction-factors": {
     summary: "Tabulated ratings assume reference conditions. Heat, neighbouring cables and thermal insulation all reduce what a cable can safely carry, so you correct for them.",
     points: [
-      "Ca (ambient): 1.00 at 30 °C for 70 °C PVC cable, falling to 0.87 at 40 °C.",
-      "Cg (grouping): count every circuit in the group, including your own; four enclosed circuits give 0.65.",
-      "Ci: cable fully surrounded by insulation is about halved. For T&E, methods 100–103 already allow for it, so don't apply Ci as well.",
+      "For Ca, identify the ambient temperature and the cable’s insulation type before consulting BS 7671 Appendix 4.",
+      "For Cg, sketch the group, count the circuits including the one under study and check how they are arranged.",
+      "For Ci, check whether the selected reference method already accounts for thermal insulation. Applying the same correction twice changes the result.",
       "Cs and Cd cover soil thermal resistivity and depth of burial for buried cables."
     ],
     watchFor: [
       "Divide In by the factors, never multiply; multiplying gives an undersized cable.",
-      "For T&E (Table 4D5), method C gives the highest rating and method 103 the lowest, so fix the method first."
+      "For T&E, identify the installation method in the drawing before selecting a column in Table 4D5."
     ]
   },
   "sizing-volt-drop": {
     summary: "Current flowing through a cable's resistance causes voltage to be lost along the run. BS 7671 gives limits measured from the origin of the installation to the equipment.",
     points: [
       "Vd = (mV/A/m × Ib × L) ÷ 1000, using the table value for that cable and method.",
-      "Limits at 230 V: 3% (6.9 V) for lighting and 5% (11.5 V) for other circuits.",
-      "At 400 V three-phase: 3% is 12 V and 5% is 20 V.",
+      "Use Appendix 4 to check which percentage applies to the supply and the type of load.",
+      "Convert a percentage to volts by multiplying the nominal voltage by the percentage and dividing by 100.",
       "Add the sub-main drop to the final circuit drop; the limit covers the whole route."
     ],
     watchFor: [
@@ -1174,27 +1174,27 @@ export const LEARN_COPY: Record<string, LearnCopy> = {
     points: [
       "Zs = Ze + (R1 + R2) gives the earth fault loop impedance at the end of a circuit.",
       "A lower Zs means a larger fault current, so the device trips faster.",
-      "On TN at 230 V, sockets up to 63 A and fixed equipment up to 32 A must disconnect in 0.4 s; distribution and larger circuits in 5 s.",
+      "Find the required disconnection time for the circuit and earthing system using Regulation 411.3.2.",
       "Prospective fault current (PFC) at each board must not exceed the breaking capacity of the devices there.",
       "The adiabatic equation confirms the CPC is large enough to survive the fault."
     ],
     watchFor: [
-      "MCB type matters: to trip within 0.1 s, a Type B needs 5 × In, a Type C 10 × In and a Type D 20 × In.",
-      "On TT systems the limits are shorter: 0.2 s for those final circuits and 1 s for distribution and larger circuits.",
+      "Use the time/current curve for the actual breaker characteristic. A rating in amps alone cannot tell you when it will trip.",
+      "Check the earthing system before reusing a time limit from another example.",
       "Ze alone is not Zs; add the circuit's R1 + R2 before comparing with the maximum Zs tables."
     ]
   },
   "fault-r1r2-zs": {
     summary: "R1 + R2 is the resistance of the line conductor plus the CPC; add Ze to get Zs. Working out expected values lets you spot faults before and during testing.",
     points: [
-      "Radial circuit: R1 + R2 = (line mΩ/m + CPC mΩ/m) × length ÷ 1000; 2.5/1.5 mm² T&E is 19.51 mΩ/m.",
-      "Example: 20 m of 2.5/1.5 mm² T&E gives 19.51 × 20 ÷ 1000 = 0.39 Ω.",
+      "For a radial, R1 + R2 = (line mΩ/m + CPC mΩ/m) × route length in metres ÷ 1000.",
+      "If an exercise gives a combined resistance of 15 mΩ/m over 20 m, the result is 15 × 20 ÷ 1000 = 0.30 Ω.",
       "Multiply cold R1 + R2 by about 1.20 to estimate it at 70 °C operating temperature.",
-      "Max measured Zs = tabulated × 0.8; a B32 is 1.37 Ω tabulated, 1.10 Ω measured."
+      "Use the device marking to find the applicable maximum Zs and check which temperature it assumes."
     ],
     watchFor: [
-      "The word 'measured' in a question means apply the 80% rule.",
-      "Compare a cold calculated Zs with the 80% value; don't also apply the 1.20 factor."
+      "Check whether the question gives a measured reading or a value calculated at operating temperature.",
+      "If you have already allowed for temperature in R1 + R2, avoid counting that correction again in the comparison limit."
     ]
   },
   "fault-pfc": {
@@ -1214,11 +1214,11 @@ export const LEARN_COPY: Record<string, LearnCopy> = {
     points: [
       "S = √(I² × t) ÷ k gives the minimum CPC cross-sectional area S in mm² (Reg 543.1.3).",
       "I is the fault current in amps; t is the device's operating time at that current, from Appendix 3.",
-      "k comes from Table 54.3: 115 for copper with 70 °C PVC, 143 for 90 °C thermosetting.",
+      "Select k from the relevant Chapter 54 table. Check the conductor material, insulation and installation against the heading of Table 54.3.",
       "Or find the withstand time t = k²S² ÷ I²; if it exceeds the clearing time, the CPC survives."
     ],
     watchFor: [
-      "Use the device's time at the actual fault current, not the 0.4 s or 5 s limit.",
+      "The calculation needs the device’s operating time at the fault current in the question. The permitted maximum time may be different.",
       "Work in order: square I, multiply by t, take the square root, then divide by k."
     ]
   },
@@ -1443,8 +1443,8 @@ export const LEARN_COPY: Record<string, LearnCopy> = {
   "dead-ir": {
     summary: "Checks the insulation between live conductors, and between live conductors and earth, has not been damaged during installation.",
     points: [
-      "Circuits up to 500 V: test at 500 V DC; the minimum acceptable reading is 1 MΩ.",
-      "SELV and PELV (extra-low voltage) circuits: test at 250 V DC; the minimum is 0.5 MΩ.",
+      "Use the circuit type and nominal voltage to find the applicable test voltage and minimum resistance in BS 7671 Part 6.",
+      "Check whether the question describes a SELV or PELV circuit before choosing a limit.",
       "Test L–N, L–E and N–E with all circuit breakers and ordinary switches closed.",
       "If equipment may still be connected, link L and N together and test to earth."
     ],
@@ -1482,11 +1482,11 @@ export const LEARN_COPY: Record<string, LearnCopy> = {
     points: [
       "Measure Ze with the installation isolated and the earthing conductor disconnected from the MET to remove parallel paths.",
       "Zs = Ze + (R1+R2) at the origin, or ZDB (the Zs measured at the sub-board) + (R1+R2) for its circuits.",
-      "On initial verification compare measured Zs with 80% of the BS 7671 tabulated maximum, e.g. B32 (Table 41.3): 1.37 Ω becomes 1.10 Ω.",
+      "For a breaker covered by BS 7671 Table 41.3, identify its characteristic and current rating before checking Zs.",
       "Tabulated values assume hot conductors; the 80% figure allows for cables being cold when tested."
     ],
     watchFor: [
-      "If a question says ‘measured’ Zs, compare it with 80% of the tabulated maximum, not the full table value.",
+      "If the question already gives a maximum measured Zs, check whether it includes a temperature allowance before applying a correction.",
       "Always reconnect the earthing conductor to the MET before re-energising the installation."
     ]
   },
@@ -1504,8 +1504,8 @@ export const LEARN_COPY: Record<string, LearnCopy> = {
   "live-rcd": {
     summary: "Proves each RCD disconnects quickly enough when a residual current equal to its rating flows.",
     points: [
-      "Test at the device’s rated IΔn; a general-type RCD must trip within 300 ms.",
-      "S-type (time-delayed) RCDs must trip between 130 and 500 ms at IΔn.",
+      "Identify the RCD type and rated residual current IΔn on the device marking.",
+      "Use Guidance Note 3 to check the timing criteria for that device. An S-type RCD has an intentional delay.",
       "Test at 0° and 180° and record the longer of the two times.",
       "On TT, check RA × IΔn ≤ 50 V with IΔn in amps, e.g. 30 mA = 0.03 A."
     ],
@@ -1593,7 +1593,7 @@ export const LEARN_COPY: Record<string, LearnCopy> = {
     summary: "An EICR checks whether an existing installation is safe for continued use. You record its condition, not whether it meets today’s edition in every detail.",
     points: [
       "The client agrees the extent (what is covered) and the limitations (what is not) before work starts.",
-      "Sampling is allowed, e.g. at least 25% of distribution boards, with earthing and bonding checked 100%.",
+      "For sampling, check the relevant guidance in GN3 Table 3.3 and explain how you chose the items to inspect.",
       "Much of the inspection is done in service using sight, hearing, smell and touch; isolate before removing covers.",
       "Private rented homes in England need an EICR at least every 5 years; GN3 also suggests one on change of occupancy.",
       "Remember what to look for with SAD COWS: Safety, Age, Damage, Corrosion, Overloading, Wear and tear, change of uSe."
@@ -1740,7 +1740,7 @@ export const LEARN_COPY: Record<string, LearnCopy> = {
     ],
     watchFor: [
       "Disconnect sensitive equipment before insulation testing, or link line and neutral and test to earth, to avoid damage.",
-      "For circuits up to 500 V, 1 MΩ at 500 V DC is only the minimum; on new work, investigate any reading below 20 MΩ."
+      "Compare the insulation result with the applicable limit in BS 7671 Part 6. Investigate unexpectedly low readings even if they meet the minimum."
     ]
   },
   "am2-faults": {
@@ -1830,14 +1830,14 @@ export const LEARN_COPY: Record<string, LearnCopy> = {
   "pat-tests": {
     summary: "The instrument tests and pass limits used in combined inspection and test, and the records that prove the work was done.",
     points: [
-      "Earth continuity pass: ≤ 0.1 Ω plus the flex resistance (0.5 Ω plus flex on some older equipment).",
-      "Insulation resistance at 500 V DC, L and N joined and tested to earth: Class I ≥ 1 MΩ (lower for some heaters), Class II ≥ 2 MΩ.",
+      "For earth continuity, identify the flex length and conductor size so you can account for the resistance of the lead.",
+      "Use the IET Code of Practice to check the insulation resistance criteria for the class and type of equipment in the question.",
       "Where a 500 V test could damage equipment, measure protective conductor current or touch current (leakage) instead.",
       "Typical records: asset register, inspection and test results, repair log, faulty equipment register and instrument checks."
     ],
     watchFor: [
       "The BS 1362 plug fuse is chosen to suit the flex size, not worked out from the appliance wattage.",
-      "Work out the flex allowance from its length and size; don't apply a flat 0.1 Ω limit to every lead."
+      "When two appliances have different leads, check how the flex allowance affects your comparison."
     ]
   },
   "pat-exam": {
@@ -1863,7 +1863,7 @@ export const LEARN_COPY: Record<string, LearnCopy> = {
       "Find Ib from P ÷ V, applying diversity where the OSG allows, then choose In as a standard device rating at or above Ib.",
       "Divide In by the factors that apply (Ca ambient, Cg grouping, Ci insulation, Cs soil, Cf fuse type) to get the minimum tabulated rating It.",
       "Identify the reference method for how the cable is installed, then pick a cable from the tables with a rating of at least It.",
-      "Check volt drop: mV/A/m × Ib × L ÷ 1000, within 3% for lighting and 5% for other circuits (6.9 V / 11.5 V at 230 V)."
+      "Calculate voltage drop as mV/A/m × Ib × L ÷ 1000 and compare the result with the applicable limit in Appendix 4."
     ],
     watchFor: [
       "Cf = 0.725 applies only to BS 3036 rewireable fuses; don't use it for MCBs or cartridge fuses.",

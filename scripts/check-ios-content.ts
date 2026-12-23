@@ -102,6 +102,15 @@ async function verifyManifest(directory: string): Promise<ContentManifest> {
       `${manifestPath} contains an invalid record for ${file.path}`,
     );
     const contents = await readFile(join(directory, file.path));
+    if (file.path.endsWith(".json")) {
+      JSON.parse(contents.toString("utf8"), (key, value) => {
+        requireCondition(
+          key !== "tables" && key !== "solutionTables",
+          `${file.path} contains a reference table (${key})`,
+        );
+        return value;
+      });
+    }
     requireCondition(
       contents.byteLength === file.bytes,
       `${file.path} byte count does not match the manifest`,

@@ -7,7 +7,6 @@ import { applyExamExplanationEnhancements } from "./examExplanationEnhancements"
 import { buildOptionFeedback as buildAppFeedback } from "./examOptionFeedback";
 import { buildOptionFeedback as buildBankFeedback } from "./examOptionExplanations";
 import { EXAM_REGISTRY } from "./examRegistry";
-import { applyExamSolutionTables } from "./examSolutionTables";
 import { getSectionQuestionsForVariant, getVariantCount } from "./examUtils";
 import type { Exam } from "./exams/types";
 import { buildFundamentalInspectionExam } from "./fundamentalInspectionExam";
@@ -20,7 +19,7 @@ const sourceExams = readdirSync(dataDir)
 const enhanced = new Map(
   sourceExams.map((exam) => [
     exam.id,
-    applyExamContentSource(applyExamSolutionTables(applyExamExplanationEnhancements(exam)))
+    applyExamContentSource(applyExamExplanationEnhancements(exam))
   ])
 );
 // What the app receives: the built exam after a trip through its JSON file.
