@@ -29,10 +29,18 @@ for (const lazyAsset of [
   "Practice-",
   "pdfmake-",
   "vfs_fonts-",
+  "react-three",
+  "three-core",
+  "three-examples",
 ]) {
   if (precache.includes(lazyAsset)) {
     throw new Error(`${lazyAsset} must be runtime cached, not install-time precached`);
   }
+}
+
+// The app shell cannot start offline without React.
+if (!/assets\/react-[\w-]+\.js/.test(precache)) {
+  throw new Error("dist/sw.js must precache the React chunk");
 }
 
 const expectedContentVersion = contentCacheVersion(rootDir);
@@ -91,6 +99,12 @@ for (const name of assetNames.filter((name) => name.endsWith(".json"))) {
   }
 }
 if (examCount === 0) throw new Error("dist/assets contains no exam files");
+
+// The board must not download the parts of three.js only the unit trainer uses.
+const board = scripts.find(({ name }) => name.startsWith("Practice-"));
+if (!board?.source.includes("./three-core~Practice~PanelTrainer-") || board.source.includes("./three-core~PanelTrainer-")) {
+  throw new Error("The three.js used by the board and the unit trainer is no longer split");
+}
 
 console.log(
   `Verified ${examCount} exam files, deferred PWA assets, runtime cache version ${expectedContentVersion} and ${htmlEntries.length} header-versioned HTML pages.`,

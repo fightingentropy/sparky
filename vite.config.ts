@@ -8,6 +8,7 @@ import { VitePWA } from "vite-plugin-pwa";
 
 import { contentCacheVersion } from "./scripts/content-cache-version";
 import { examAssets } from "./scripts/exam-assets";
+import { splitThree } from "./scripts/split-three";
 
 const ROOT_DIR = import.meta.dirname;
 const CONTENT_CACHE_VERSION = contentCacheVersion(ROOT_DIR);
@@ -24,6 +25,7 @@ export default defineConfig({
   plugins: [
     react(),
     examAssets(ROOT_DIR),
+    splitThree(),
     VitePWA({
       // Exam answers are persisted as they are selected, so activate a new app
       // shell as soon as it is installed. Leaving updates in `prompt` mode
@@ -62,7 +64,7 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,svg,png,ico,webmanifest,woff2}"],
         globIgnores: [
           "assets/react-three-*.js",
-          "assets/three-core-*.js",
+          "assets/three-core*.js",
           "assets/three-examples-*.js",
           "assets/ExamPage-*.js",
           "assets/InteractivePage-*.js",
@@ -105,7 +107,7 @@ export default defineConfig({
           },
           {
             // Heavy three.js / @react-three chunks for the 3D trainer pages.
-            urlPattern: /\/assets\/(react-three|three-core|three-examples)-.*\.js$/,
+            urlPattern: /\/assets\/(react-three|three-core|three-examples)[-~].*\.js$/,
             handler: "CacheFirst",
             options: {
               cacheName: "three-chunks",
@@ -170,11 +172,24 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         codeSplitting: {
+          // Each group takes only the modules it names. Letting it pull in their
+          // dependencies made the three.js split differ from build to build.
+          includeDependenciesRecursively: false,
           groups: [
             {
-              name: "react-three",
-              test: /node_modules[\\/]@react-three[\\/]/,
-              maxSize: 260 * 1024,
+              // Named apart from react-three so the service worker precaches it:
+              // without React the installed app cannot start offline.
+              name: "react",
+              test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              priority: 4
+            },
+            {
+              // The board and the consumer unit trainer use different parts of
+              // three.js (scripts/split-three.ts). Split by page, so opening the
+              // board does not download the trainer's parts.
+              name: "three-core",
+              test: /node_modules[\\/]three[\\/]src[\\/]/,
+              entriesAware: true,
               priority: 3
             },
             {
@@ -184,9 +199,9 @@ export default defineConfig({
               priority: 2
             },
             {
-              name: "three-core",
-              test: /node_modules[\\/]three[\\/]/,
-              maxSize: 260 * 1024,
+              // With their own dependencies, so the two never import each other.
+              name: "react-three",
+              test: /node_modules[\\/](?:@react-three|@babel|three-stdlib|troika-[\w-]+|zustand|use-sync-external-store|suspend-react|its-fine|react-use-measure|bidi-js|webgl-sdf-generator)[\\/]/,
               priority: 1
             }
           ]
