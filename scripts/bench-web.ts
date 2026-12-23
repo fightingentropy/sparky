@@ -3,16 +3,16 @@
  *
  *   bun run bench                          measures dist
  *   bun run bench -- old-dist dist         compares builds, runs interleaved
- *     --runs 5 --only first,board,offline
+ *     --runs 5 --only first,board,offline,once
  *
  * first    first visit to / until the first question is on screen
  * board    first visit to /practice until the 3D board is drawn
  * offline  third visit to /, with the server gone, until the first question
+ * once     whether / shows anything offline after a single visit
  *
  * The phone is 393 x 852 with a 4x slower CPU, and 1.6 Mbps with 150 ms latency
  * while the server is up. Files are served with brotli on 127.0.0.1. Numbers are
- * the median and, after ±, half the interquartile range. It also checks whether
- * the app starts offline after a single visit.
+ * the median and, after ±, half the interquartile range.
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,7 +26,7 @@ function option(name: string, fallback: string): string {
   return index < 0 ? fallback : args.splice(index, 2)[1];
 }
 const runs = Number(option("--runs", "5"));
-const scenarios = option("--only", "first,board,offline").split(",");
+const scenarios = option("--only", "first,board,offline,once").split(",");
 const builds = (args.length ? args : ["dist"]).map((path) => resolve(path));
 for (const build of builds) {
   if (!existsSync(join(build, "index.html"))) throw new Error(`${build} is not a built app; run "bun run build" first`);
@@ -128,7 +128,7 @@ const READY = {
 };
 
 /** Opens a page and resolves with the time its content appeared, or undefined. */
-async function visit(browser: Browser, context: string, url: string, ready: string, slowNetwork: boolean, timeout = 40_000) {
+async function visit(browser: Browser, context: string, url: string, ready: string, speed: "phone" | "slow CPU" | "full", timeout = 40_000) {
   const { targetId } = await browser.send("Target.createTarget", { url: "about:blank", browserContextId: context });
   const { sessionId } = await browser.send("Target.attachToTarget", { targetId, flatten: true });
   const page = (method: string, params: object = {}) => browser.send(method, params, sessionId);
@@ -139,8 +139,8 @@ async function visit(browser: Browser, context: string, url: string, ready: stri
   browser.listeners.add(count);
   await Promise.all([page("Page.enable"), page("Network.enable"), page("Performance.enable")]);
   await page("Emulation.setDeviceMetricsOverride", { width: 393, height: 852, deviceScaleFactor: 3, mobile: true });
-  await page("Emulation.setCPUThrottlingRate", { rate: 4 });
-  if (slowNetwork) {
+  if (speed !== "full") await page("Emulation.setCPUThrottlingRate", { rate: 4 });
+  if (speed === "phone") {
     await page("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: 200_000, uploadThroughput: 94_000 });
   }
   await page("Page.addScriptToEvaluateOnNewDocument", {
@@ -175,11 +175,6 @@ async function visit(browser: Browser, context: string, url: string, ready: stri
 type Sample = Record<string, number>;
 const SERVICE_WORKER_READY = `navigator.serviceWorker.ready.then(({ active }) => active.state === "activated" || new Promise((done) => active.addEventListener("statechange", () => done(true))))`;
 
-function required(time: number | undefined, what: string): number {
-  if (time === undefined) throw new Error(`${what} never appeared`);
-  return time;
-}
-
 async function withContext<T>(browser: Browser, task: (context: string) => Promise<T>): Promise<T> {
   const { browserContextId } = await browser.send("Target.createBrowserContext");
   try {
@@ -189,7 +184,8 @@ async function withContext<T>(browser: Browser, task: (context: string) => Promi
   }
 }
 
-async function run(browser: Browser, scenario: string, build: string): Promise<Sample> {
+/** One sample, or undefined when the page's content never appeared. */
+async function run(browser: Browser, scenario: string, build: string): Promise<Sample | undefined> {
   const server = serve(build);
   try {
     return await withContext(browser, async (context) => {
@@ -197,28 +193,27 @@ async function run(browser: Browser, scenario: string, build: string): Promise<S
         // Two visits online: the first installs the service worker, the second
         // lets it cache the exam page. Then the server goes away.
         for (const _ of [1, 2]) {
-          const online = await visit(browser, context, server.url, READY.question, false);
-          required(online.readyAt, "The first question");
+          const online = await visit(browser, context, server.url, READY.question, "full");
           await online.evaluate(SERVICE_WORKER_READY);
           await sleep(200);
           await online.close();
         }
         server.stop();
-        const offline = await visit(browser, context, server.url, READY.question, false);
-        const sample = { "time ms": required(offline.readyAt, "The offline question"), "CPU ms": offline.cpuMs, "JS heap MB": await offline.heapMB() };
+        const offline = await visit(browser, context, server.url, READY.question, "slow CPU", 10_000);
+        const sample = { "time ms": offline.readyAt ?? 0, "CPU ms": offline.cpuMs, "JS heap MB": await offline.heapMB() };
         await offline.close();
-        return sample;
+        return offline.readyAt === undefined ? undefined : sample;
       }
       const board = scenario === "board";
-      const page = await visit(browser, context, server.url + (board ? "/practice" : "/"), board ? READY.board : READY.question, true);
+      const page = await visit(browser, context, server.url + (board ? "/practice" : "/"), board ? READY.board : READY.question, "phone");
       const sample: Sample = {
-        "time ms": required(page.readyAt, board ? "The board" : "The first question"),
+        "time ms": page.readyAt ?? 0,
         "CPU ms": page.cpuMs,
         "download kB": page.kilobytes,
         "JS heap MB": await page.heapMB()
       };
       await page.close();
-      return sample;
+      return page.readyAt === undefined ? undefined : sample;
     });
   } finally {
     server.stop();
@@ -228,12 +223,12 @@ async function run(browser: Browser, scenario: string, build: string): Promise<S
 async function startsOfflineAfterOneVisit(browser: Browser, build: string): Promise<boolean> {
   const server = serve(build);
   return withContext(browser, async (context) => {
-    const online = await visit(browser, context, server.url, READY.question, false);
+    const online = await visit(browser, context, server.url, READY.question, "full");
     await online.evaluate(SERVICE_WORKER_READY);
     await sleep(200);
     await online.close();
     server.stop();
-    const offline = await visit(browser, context, server.url, "false", false, 3_000);
+    const offline = await visit(browser, context, server.url, "false", "full", 3_000);
     const isBlank = await offline.evaluate(`document.body.innerText.trim() === ""`);
     await offline.close();
     return !isBlank;
@@ -250,13 +245,22 @@ function quantile(values: number[], position: number): number {
 const browser = await launch();
 let exitCode = 0;
 try {
-  for (const scenario of scenarios) {
+  for (const scenario of scenarios.filter((name) => name !== "once")) {
     const samples: Sample[][] = builds.map(() => []);
     for (let index = 0; index < runs; index += 1) {
       const order = builds.map((_, build) => (build + index) % builds.length);
-      for (const build of index % 2 ? order.reverse() : order) samples[build].push(await run(browser, scenario, builds[build]));
+      for (const build of index % 2 ? order.reverse() : order) {
+        const sample = await run(browser, scenario, builds[build]);
+        if (sample) samples[build].push(sample);
+      }
     }
     console.log(`\n${scenario} (${runs} runs)`);
+    const missed = samples.map((build) => runs - build.length);
+    if (missed.some(Boolean)) {
+      exitCode = 1;
+      console.log(`  runs that never showed their content: ${missed.join(", ")}`);
+      if (missed.includes(runs)) continue;
+    }
     for (const metric of Object.keys(samples[0][0])) {
       const cells = samples.map((build) => {
         const values = build.map((sample) => sample[metric]);
@@ -266,7 +270,7 @@ try {
       console.log(`  ${metric.padEnd(12)}${cells.join("")}`);
     }
   }
-  if (scenarios.includes("offline")) {
+  if (scenarios.includes("once")) {
     const results = [];
     for (const build of builds) results.push((await startsOfflineAfterOneVisit(browser, build)) ? "yes" : "no");
     console.log(`\nstarts offline after one visit: ${results.join(", ")}`);

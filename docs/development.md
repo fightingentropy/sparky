@@ -15,6 +15,7 @@ bun run pages:dev
 | --- | --- |
 | `bun run test src/practice` | The 3D board, circuit model, faults and guided steps |
 | `bun run check:web` | Lint, web tests and the production build |
+| `bun run bench` | First visit, 3D board and offline start of `dist` on a simulated phone; see [PERF.md](../PERF.md) |
 | `bun run test:ios` | Regenerates the Xcode project and runs Swift tests on an available iPhone simulator |
 | `bun run check:content` | Compares the committed iOS content with a fresh export without overwriting it |
 | `bun run check` | Runs the same content, web and native checks as CI |
