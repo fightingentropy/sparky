@@ -26,6 +26,8 @@ export type ExamQuestion = {
   optionImageUrls?: Partial<Record<ExamChoice, string>>;
   answer: ExamChoice;
   explanation: string;
+  /** Reviewed reasons why each wrong option is wrong, added by deliverExams. */
+  optionRationales?: Partial<Record<ExamChoice, string>>;
   solutionTables?: ExamSolutionTable[];
   preserveChoices?: boolean;
   sourceIds?: string[];

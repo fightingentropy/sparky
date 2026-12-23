@@ -36,7 +36,7 @@ import { getExamClipboardText, getQuestionClipboardText } from "./examClipboard"
 import { getQuestionChatGPTUrl } from "./chatgptQuestion";
 import { loadQuestionBookLinker, type QuestionBookLink, type QuestionBookLinker } from "./examBookReferenceLoader";
 import { isAdminUser } from "./userAccess";
-import { buildOptionFeedback } from "./examOptionExplanations";
+import { buildOptionFeedback } from "./examOptionFeedback";
 import {
   downloadExamMarkdown,
   downloadExamPdf,

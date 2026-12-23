@@ -1,21 +1,7 @@
 import type { Exam } from "./exams/types";
-import { applyExamExplanationEnhancements } from "./examExplanationEnhancements";
-import { applyExamSolutionTables } from "./examSolutionTables";
-import { applyExamContentSource } from "./examContentSource";
-import { buildFundamentalInspectionExam } from "./fundamentalInspectionExam";
-import { buildInitialVerificationExam } from "./initialVerificationExam";
 import { PRIMARY_EXAM_TITLES } from "./examTaxonomy";
-import eighteenthEditionUrl from "./exam-data/18th-edition.json?url";
-import am2InstallationAssessmentUrl from "./exam-data/am2-installation-assessment.json?url";
-import buildingRegulationsUrl from "./exam-data/building-regulations.json?url";
-import ecsHealthSafetyUrl from "./exam-data/ecs-health-safety.json?url";
-import initialVerificationUrl from "./exam-data/initial-verification.json?url";
-import inspectionDesign2396Url from "./exam-data/inspection-design-2396.json?url";
-import level2ElectricalInstallationUrl from "./exam-data/level-2-electrical-installation.json?url";
-import level3ElectricalInstallationUrl from "./exam-data/level-3-electrical-installation.json?url";
-import patTestingUrl from "./exam-data/pat-testing.json?url";
-import periodicInspectionUrl from "./exam-data/periodic-inspection.json?url";
-import specialLocationsUrl from "./exam-data/special-locations.json?url";
+// Finished exams, written by scripts/exam-assets.ts when the app is built.
+import examAssetUrls from "virtual:exam-assets";
 
 type ExamRegistryEntry = {
   id: string;
@@ -23,33 +9,15 @@ type ExamRegistryEntry = {
   load: () => Promise<Exam>;
 };
 
-const EXAM_ASSET_URLS = {
-  "level-2-electrical-installation": level2ElectricalInstallationUrl,
-  "level-3-electrical-installation": level3ElectricalInstallationUrl,
-  "building-regulations": buildingRegulationsUrl,
-  "18th-edition": eighteenthEditionUrl,
-  "special-locations": specialLocationsUrl,
-  "pat-testing": patTestingUrl,
-  "initial-verification": initialVerificationUrl,
-  "inspection-design-2396": inspectionDesign2396Url,
-  "periodic-inspection": periodicInspectionUrl,
-  "am2-installation-assessment": am2InstallationAssessmentUrl,
-  "ecs-health-safety": ecsHealthSafetyUrl
-} as const;
+const examCache = new Map<string, Promise<Exam>>();
 
-type ExamAssetId = keyof typeof EXAM_ASSET_URLS;
-
-const examCache = new Map<ExamAssetId, Promise<Exam>>();
-let fundamentalExamCache: Promise<Exam> | undefined;
-let initialVerificationExamCache: Promise<Exam> | undefined;
-
-function loadExamAsset(id: ExamAssetId): Promise<Exam> {
+function loadExamAsset(id: string): Promise<Exam> {
   const cached = examCache.get(id);
   if (cached) return cached;
 
   // A failed load (offline, 5xx) must not stay cached, or every retry would
   // reuse the rejected promise until a full reload.
-  const request: Promise<Exam> = fetch(EXAM_ASSET_URLS[id]).then(async (response) => {
+  const request: Promise<Exam> = fetch(examAssetUrls[id]).then(async (response) => {
     if (!response.ok) {
       throw new Error(`Failed to load exam ${id}: ${response.status}`);
     }
@@ -58,9 +26,7 @@ function loadExamAsset(id: ExamAssetId): Promise<Exam> {
     if (exam.id !== id) {
       throw new Error(`Loaded exam id ${exam.id} did not match requested exam ${id}`);
     }
-    return applyExamContentSource(
-      applyExamSolutionTables(applyExamExplanationEnhancements(exam))
-    );
+    return exam;
   });
   request.catch(() => {
     if (examCache.get(id) === request) examCache.delete(id);
@@ -70,7 +36,7 @@ function loadExamAsset(id: ExamAssetId): Promise<Exam> {
   return request;
 }
 
-function makeExamEntry<T extends ExamAssetId>(id: T, title: string): ExamRegistryEntry & { id: T } {
+function makeExamEntry<T extends string>(id: T, title: string): ExamRegistryEntry & { id: T } {
   return {
     id,
     title,
@@ -78,45 +44,13 @@ function makeExamEntry<T extends ExamAssetId>(id: T, title: string): ExamRegistr
   };
 }
 
-function loadFundamentalInspectionExam(): Promise<Exam> {
-  if (fundamentalExamCache) return fundamentalExamCache;
-  const request = loadExamAsset("initial-verification").then(
-    (sourceExam) => applyExamContentSource(buildFundamentalInspectionExam(sourceExam))
-  );
-  request.catch(() => {
-    if (fundamentalExamCache === request) fundamentalExamCache = undefined;
-  });
-  fundamentalExamCache = request;
-  return request;
-}
-
-function loadInitialVerificationExam(): Promise<Exam> {
-  if (initialVerificationExamCache) return initialVerificationExamCache;
-  const request = loadExamAsset("initial-verification").then(
-    (sourceExam) => applyExamContentSource(buildInitialVerificationExam(sourceExam))
-  );
-  request.catch(() => {
-    if (initialVerificationExamCache === request) initialVerificationExamCache = undefined;
-  });
-  initialVerificationExamCache = request;
-  return request;
-}
-
 export const EXAM_REGISTRY = [
   makeExamEntry("building-regulations", PRIMARY_EXAM_TITLES["building-regulations"]),
   makeExamEntry("18th-edition", PRIMARY_EXAM_TITLES["18th-edition"]),
-  {
-    id: "fundamental-inspection-testing",
-    title: PRIMARY_EXAM_TITLES["fundamental-inspection-testing"],
-    load: loadFundamentalInspectionExam
-  },
+  makeExamEntry("fundamental-inspection-testing", PRIMARY_EXAM_TITLES["fundamental-inspection-testing"]),
   makeExamEntry("pat-testing", PRIMARY_EXAM_TITLES["pat-testing"]),
   makeExamEntry("periodic-inspection", PRIMARY_EXAM_TITLES["periodic-inspection"]),
-  {
-    id: "initial-verification",
-    title: PRIMARY_EXAM_TITLES["initial-verification"],
-    load: loadInitialVerificationExam
-  },
+  makeExamEntry("initial-verification", PRIMARY_EXAM_TITLES["initial-verification"]),
   makeExamEntry("ecs-health-safety", "ECS Health & Safety"),
   makeExamEntry("level-2-electrical-installation", "Level 2 Electrical Installation"),
   makeExamEntry("level-3-electrical-installation", "Level 3 Electrical Installation"),

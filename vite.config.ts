@@ -7,6 +7,7 @@ import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
 import { contentCacheVersion } from "./scripts/content-cache-version";
+import { examAssets } from "./scripts/exam-assets";
 
 const ROOT_DIR = import.meta.dirname;
 const CONTENT_CACHE_VERSION = contentCacheVersion(ROOT_DIR);
@@ -22,6 +23,7 @@ const HEADERS_REVISION = createHash("sha256")
 export default defineConfig({
   plugins: [
     react(),
+    examAssets(ROOT_DIR),
     VitePWA({
       // Exam answers are persisted as they are selected, so activate a new app
       // shell as soon as it is installed. Leaving updates in `prompt` mode

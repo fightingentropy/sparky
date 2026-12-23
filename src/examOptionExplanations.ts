@@ -1,4 +1,9 @@
 import type { ExamChoice, ExamQuestion } from "./exams/types";
+import {
+  CHOICES,
+  buildOptionFeedback as buildFeedback,
+  type ExamOptionFeedbackMap,
+} from "./examOptionFeedback";
 import { am2InstallationAssessment } from "./examRationales/am2InstallationAssessment";
 import { buildingRegulationsQ01To40 } from "./examRationales/buildingRegulationsQ01To40";
 import { buildingRegulationsQ41To80 } from "./examRationales/buildingRegulationsQ41To80";
@@ -46,31 +51,6 @@ import { specialLocations } from "./examRationales/specialLocations";
 import { wiringRegulationsHomework } from "./examRationales/wiringRegulationsHomework";
 
 export type ExamOptionExplanations = Record<ExamChoice, string>;
-
-export type ExamOptionFeedbackKind =
-  "correct" | "reviewed" | "derived" | "fallback";
-
-export type ExamOptionFeedback = {
-  text: string;
-  kind: ExamOptionFeedbackKind;
-};
-
-export type ExamOptionFeedbackMap = Record<ExamChoice, ExamOptionFeedback>;
-
-const CHOICES: readonly ExamChoice[] = ["A", "B", "C", "D"];
-const ALL_CHOICES_PATTERN =
-  /\b(?:all(?:\s+of)?\s+(?:the\s+)?(?:(?:answers|options|statements|choices|measures)\s+)?(?:above|these|listed|shown)|all\s+(?:three|four)|all\s+of\s+them)\b/i;
-const NO_CHOICES_PATTERN =
-  /\b(?:none(?:\s+of)?\s+(?:the\s+)?(?:(?:answers|options|statements|choices|measures)\s+)?(?:above|these|listed|shown)|none\s+of\s+them)\b/i;
-const MINIMUM_QUESTION_PATTERN =
-  /\b(?:minimum|smallest|lowest|at\s+least|not\s+less\s+than)\b/i;
-const MAXIMUM_QUESTION_PATTERN =
-  /\b(?:maximum|largest|highest|at\s+most|not\s+(?:more|greater)\s+than|not\s+exceed(?:s|ed|ing)?)\b/i;
-
-type ComparableNumber = {
-  value: number;
-  unit: string;
-};
 
 type CuratedRationaleSet = {
   prompt: string;
@@ -327,161 +307,33 @@ const CURATED_OPTION_RATIONALES = new Map(
   ]),
 );
 
-function fullRationale(explanation: string): string {
-  const source = explanation.replace(/\s+/g, " ").trim();
-  return source || "This is the recorded correct answer for this question.";
-}
-
-function normalizeUnit(unit: string): string {
-  return unit
-    .normalize("NFKC")
-    .replace(/Ω/g, "Ω")
-    .toLowerCase()
-    .replace(/\bmilli\s*amperes?\b/g, "ma")
-    .replace(/\bohms?\b/g, "ω")
-    .replace(/\bvolts?\b/g, "v")
-    .replace(/\bamperes?\b|\bamps?\b/g, "a")
-    .replace(/\bmilliseconds?\b|\bmsecs?\b/g, "ms")
-    .replace(/\bseconds?\b|\bsecs?\b/g, "s")
-    .replace(/\bminutes?\b|\bmins?\b/g, "min")
-    .replace(/\s+/g, "")
-    .replace(/[.,;:]$/g, "");
-}
-
-function comparableNumber(option: string): ComparableNumber | null {
-  const normalized = option.normalize("NFKC").replace(/,/g, "").trim();
-  const match = normalized.match(/^(-?(?:\d+(?:\.\d+)?|\.\d+))\s*(.*?)$/);
-  if (!match) return null;
-
-  const value = Number(match[1]);
-  const unit = normalizeUnit(match[2]);
-  if (!Number.isFinite(value) || /\d/.test(unit)) return null;
-  return { value, unit };
-}
-
-function withRationale(prefix: string, rationale: string): string {
-  return `${prefix.trim()} ${rationale.trim()}`.trim();
-}
-
-function curatedOptionExplanation(
+/** Reviewed rationales for a question's wrong options, matched on its wording. */
+export function reviewedOptionRationales(
   question: ExamQuestion,
-  choice: ExamChoice,
-): string | undefined {
-  const optionTexts = CHOICES.map((letter) => question.options[letter]);
-  const signature = semanticSignature(
-    question.prompt,
-    optionTexts,
-    question.options[question.answer],
+): Partial<Record<ExamChoice, string>> {
+  const rationales = CURATED_OPTION_RATIONALES.get(
+    semanticSignature(
+      question.prompt,
+      CHOICES.map((letter) => question.options[letter]),
+      question.options[question.answer],
+    ),
   );
-  const rationale = CURATED_OPTION_RATIONALES.get(signature)?.get(
-    semanticText(question.options[choice]),
-  );
-  return rationale?.trim();
-}
-
-function numericOptionExplanation(
-  question: ExamQuestion,
-  choice: ExamChoice,
-  rationale: string,
-): string | undefined {
-  const keyedText = question.options[question.answer].trim();
-  const candidateNumber = comparableNumber(question.options[choice]);
-  const keyedNumber = comparableNumber(keyedText);
-
-  if (
-    !candidateNumber ||
-    !keyedNumber ||
-    candidateNumber.unit !== keyedNumber.unit ||
-    candidateNumber.value === keyedNumber.value
-  ) {
-    return undefined;
+  const result: Partial<Record<ExamChoice, string>> = {};
+  for (const choice of CHOICES) {
+    const rationale = rationales?.get(semanticText(question.options[choice]))?.trim();
+    if (rationale && choice !== question.answer) result[choice] = rationale;
   }
-
-  if (MINIMUM_QUESTION_PATTERN.test(question.prompt)) {
-    const prefix =
-      candidateNumber.value < keyedNumber.value
-        ? `${question.options[choice]} is below the required minimum of ${keyedText}.`
-        : `${question.options[choice]} is above the required minimum of ${keyedText}, so it is not the minimum value asked for.`;
-    return withRationale(prefix, rationale);
-  }
-
-  if (MAXIMUM_QUESTION_PATTERN.test(question.prompt)) {
-    const prefix =
-      candidateNumber.value > keyedNumber.value
-        ? `${question.options[choice]} exceeds the permitted maximum of ${keyedText}.`
-        : `${question.options[choice]} is below the permitted maximum of ${keyedText}, so it is not the maximum value asked for.`;
-    return withRationale(prefix, rationale);
-  }
-
-  return undefined;
-}
-
-function structuralOptionExplanation(
-  question: ExamQuestion,
-  choice: ExamChoice,
-  rationale: string,
-): string | undefined {
-  const keyedText = question.options[question.answer].trim();
-  const candidateText = question.options[choice].trim();
-
-  if (
-    ALL_CHOICES_PATTERN.test(keyedText) &&
-    !ALL_CHOICES_PATTERN.test(candidateText)
-  ) {
-    return withRationale(
-      `“${candidateText}” is incomplete on its own because every listed item is required.`,
-      rationale,
-    );
-  }
-
-  if (
-    NO_CHOICES_PATTERN.test(keyedText) &&
-    !NO_CHOICES_PATTERN.test(candidateText)
-  ) {
-    return withRationale(
-      `“${candidateText}” is not valid here because none of the listed conditions applies.`,
-      rationale,
-    );
-  }
-
-  return undefined;
+  return result;
 }
 
 /**
- * Keeps the source of each explanation explicit so an answer-key rationale is
- * never presented to the learner as though it explains a particular wrong
- * option. The text-only wrapper below remains available to non-UI callers.
+ * The same feedback the web app shows, for callers that hold a question
+ * straight from the bank. The text-only wrapper below is for non-UI callers.
  */
 export function buildOptionFeedback(
   question: ExamQuestion,
 ): ExamOptionFeedbackMap {
-  const rationale = fullRationale(question.explanation);
-  const result = {} as ExamOptionFeedbackMap;
-
-  for (const choice of CHOICES) {
-    if (choice === question.answer) {
-      result[choice] = { text: rationale, kind: "correct" };
-      continue;
-    }
-
-    const reviewed = curatedOptionExplanation(question, choice);
-    if (reviewed) {
-      result[choice] = { text: reviewed, kind: "reviewed" };
-      continue;
-    }
-
-    const derived =
-      numericOptionExplanation(question, choice, rationale) ??
-      structuralOptionExplanation(question, choice, rationale);
-    if (derived) {
-      result[choice] = { text: derived, kind: "derived" };
-      continue;
-    }
-
-    result[choice] = { text: rationale, kind: "fallback" };
-  }
-
-  return result;
+  return buildFeedback(question, reviewedOptionRationales(question));
 }
 
 export function buildOptionExplanations(

@@ -217,36 +217,53 @@ function shuffledChoices(seedText: string): ExamChoice[] {
   return result;
 }
 
-function prepareQuestionForDelivery(
+/** The bank question with the option wording learners see, before any shuffle. */
+export function wordQuestionForDelivery(
   examId: string,
   sectionId: string,
-  variantIndex: number,
   question: ExamQuestion
 ): ExamQuestion {
   if (SOURCE_MOCK_SECTION_IDS.has(sectionId)) return question;
   if (question.preserveChoices) return question;
   if (!HARDENED_EXAM_IDS.has(examId)) return question;
 
-  const hardenedOptions = { ...question.options };
+  const options = { ...question.options };
   for (const choice of CHOICES) {
     if (choice !== question.answer) {
-      hardenedOptions[choice] = hardenDistractorText(hardenedOptions[choice]);
+      options[choice] = hardenDistractorText(options[choice]);
     }
   }
+  return { ...question, options };
+}
+
+function prepareQuestionForDelivery(
+  examId: string,
+  sectionId: string,
+  variantIndex: number,
+  question: ExamQuestion
+): ExamQuestion {
+  const worded = wordQuestionForDelivery(examId, sectionId, question);
+  if (worded === question) return question;
 
   const shuffled = shuffledChoices(`${examId}:${sectionId}:${variantIndex}:${question.prompt}`);
   const options = {} as Record<ExamChoice, string>;
+  const optionRationales: Partial<Record<ExamChoice, string>> = {};
   let answer = question.answer;
   for (let i = 0; i < CHOICES.length; i += 1) {
     const sourceChoice = shuffled[i];
     const targetChoice = CHOICES[i];
-    options[targetChoice] = hardenedOptions[sourceChoice];
+    options[targetChoice] = worded.options[sourceChoice];
+    const rationale = question.optionRationales?.[sourceChoice];
+    if (rationale) optionRationales[targetChoice] = rationale;
     if (sourceChoice === question.answer) answer = targetChoice;
   }
-  return { ...question, options, answer };
+  return question.optionRationales
+    ? { ...question, options, answer, optionRationales }
+    : { ...question, options, answer };
 }
 
-function selectHardestQuestions(
+/** The questions of a variant that a test actually serves. */
+export function selectHardestQuestions(
   examId: string,
   sectionId: string,
   questions: ExamQuestion[]

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 
 import { contentCacheVersion } from "./content-cache-version";
@@ -70,6 +70,28 @@ for (const [, url, revision] of htmlEntries) {
   }
 }
 
+// Explanations belong in the per-exam JSON files. One stray runtime import of the
+// corrections or rationales would put every exam's copy back into the scripts.
+const assetsDir = resolve(rootDir, "dist", "assets");
+const assetNames = await readdir(assetsDir);
+const scripts = await Promise.all(
+  assetNames
+    .filter((name) => name.endsWith(".js"))
+    .map(async (name) => ({ name, source: await readFile(resolve(assetsDir, name), "utf8") })),
+);
+let examCount = 0;
+for (const name of assetNames.filter((name) => name.endsWith(".json"))) {
+  const exam = JSON.parse(await readFile(resolve(assetsDir, name), "utf8"));
+  if (!exam.sections) continue;
+  examCount += 1;
+  const question = exam.sections[0].variants[0].questions[0];
+  for (const text of [question.explanation, ...Object.values<string>(question.optionRationales)]) {
+    const script = scripts.find(({ source }) => source.includes(text));
+    if (script) throw new Error(`dist/assets/${script.name} contains explanations from ${exam.id}`);
+  }
+}
+if (examCount === 0) throw new Error("dist/assets contains no exam files");
+
 console.log(
-  `Verified deferred PWA assets, runtime cache version ${expectedContentVersion} and ${htmlEntries.length} header-versioned HTML pages.`,
+  `Verified ${examCount} exam files, deferred PWA assets, runtime cache version ${expectedContentVersion} and ${htmlEntries.length} header-versioned HTML pages.`,
 );

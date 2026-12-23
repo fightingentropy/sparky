@@ -21,6 +21,10 @@ bun run pages:dev
 
 For iOS interface changes, test the interaction in the integrated simulator as well. See [the local verification instructions](../AGENTS.md#native-ios-verification).
 
+## How exams reach the web app
+
+The build applies corrections, sources and reviewed answer explanations to the question bank and writes one finished JSON file per exam ([exam-assets.ts](../scripts/exam-assets.ts) runs [deliverExams](../src/deliveredExams.ts)). The app only downloads the exam it opens. The build fails if explanations end up in a script. In development, Vite builds the same files on first request and reloads the page when the content changes.
+
 ## The practice board
 
 The web and iOS apps share [the same exercise](../src/practice). The web app loads it when you open Practice and caches the 3D assets on first use. On iOS, XcodeGen runs [the offline build script](../scripts/build-ios-practice.ts) to bundle the board in `ios/.build/practice.html`. The other interactive trainers are web-only.
