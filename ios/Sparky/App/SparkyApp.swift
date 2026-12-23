@@ -177,26 +177,14 @@ struct SparkyApp: App {
     private static var initialTab: AppTab {
 #if DEBUG
         if let previewTab = ProcessInfo.processInfo.environment["SPARKY_PREVIEW_TAB"] {
-            switch previewTab.lowercased() {
-            case "notes": return .notes
-            case "learn": return .learn
-            case "exams": return .exams
-            case "more": return .more
-            default: return .tools
-            }
+            return AppTab(rawValue: previewTab.lowercased()) ?? .tools
         }
 #endif
 
         let arguments = ProcessInfo.processInfo.arguments
         if let marker = arguments.firstIndex(of: "-sparkyPreviewTab"),
            arguments.indices.contains(marker + 1) {
-            switch arguments[marker + 1].lowercased() {
-            case "notes": return .notes
-            case "learn": return .learn
-            case "exams": return .exams
-            case "more": return .more
-            default: return .tools
-            }
+            return AppTab(rawValue: arguments[marker + 1].lowercased()) ?? .tools
         }
 
         let stored = UserDefaults.standard.string(

@@ -48,6 +48,7 @@ enum NavigationPreferences {
     }
 
     static func preferredTab(from storageValue: String) -> AppTab {
-        visibleTabs(from: storageValue)[0]
+        // Adding a full-screen exercise shouldn't replace a user's existing landing page.
+        visibleTabs(from: storageValue).first { $0 != .practice } ?? .practice
     }
 }

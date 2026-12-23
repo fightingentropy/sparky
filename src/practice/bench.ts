@@ -1,4 +1,5 @@
 import {
+  BasicShadowMap,
   Group,
   MathUtils,
   Mesh,
@@ -27,6 +28,8 @@ import { cableMesh, probe, side } from "./probes";
 const leads: Lead[] = ["black", "red"];
 const up = new Vector3(0, 1, 0);
 const vec = (p: Position) => new Vector3(...p);
+const sideBySide = [22.05, 9.52];
+const stacked = [11.25, 13.04];
 
 function halo(colour: string) {
   const ring = new Mesh(
@@ -41,7 +44,9 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFShadowMap;
+  // WebKit's depth comparison sampler can shade the entire shadow camera
+  // rectangle on iOS. Use an explicit depth lookup in the native board.
+  renderer.shadowMap.type = canvas.closest?.(".practice-ios") ? BasicShadowMap : PCFShadowMap;
   const scene = new Scene();
   const camera = new PerspectiveCamera(29, 1, 0.1, 120);
   const board = createBoard();
@@ -82,7 +87,8 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
   let gesture: Drag | undefined;
   let dragTip: Vector3 | undefined;
   const world = (group: Group, p: Position) => group.localToWorld(vec(p));
-  const plane = new Plane(new Vector3(0, 0, 1), -1.65);
+  const dragPlane = new Plane(new Vector3(0, 0, 1), -1.65);
+  const panelPlane = new Plane(new Vector3(0, 0, 1), -1);
   const ray = new Raycaster();
 
   // Draw only on change. The trainer can stay open between tests without
@@ -99,17 +105,21 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
       });
   }
 
+  function visibleHeight(span: number[]) {
+    return Math.max(span[1], span[0] / camera.aspect);
+  }
   function cameraPosition() {
-    let span = wide ? [22.05, 9.52] : [11.25, 13.04];
+    let span = wide ? sideBySide : stacked;
     const target = new Vector3(0, 0, 0.65);
     if (view !== "all") {
       const tester = view === "tester";
       target.copy(tester ? kit.group.position : board.group.position);
       target.z += 0.6;
-      span = tester ? [10.94, 5.85] : [10.75, 7.65];
+      span = tester ? [10.94, 6.6] : [10.75, 7.65];
+      // The joined tips sit above the case and closer to the camera than the dial.
+      if (tester) target.y += 0.5;
     }
-    const distance =
-      Math.max(span[1], span[0] / camera.aspect) / (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)) * zoom);
+    const distance = visibleHeight(span) / (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)) * zoom);
     target.add(pan);
     camera.position
       .set(Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), Math.cos(azimuth) * Math.cos(elevation))
@@ -443,7 +453,8 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
     height = Math.max(canvas.clientHeight, 1);
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    wide = camera.aspect > 1.38;
+    // Pick the layout that makes the equipment largest without clipping it.
+    wide = visibleHeight(sideBySide) < visibleHeight(stacked);
     lighting.fit(wide);
     board.group.position.set(wide ? -5.09 : 0, wide ? 0 : 2.47, 0);
     kit.group.position.set(wide ? 5.09 : 0, wide ? -0.18 : -3.76, 0.03);
@@ -465,6 +476,25 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
   function xy(e: PointerEvent) {
     const rect = canvas.getBoundingClientRect();
     return new Vector2(e.clientX - rect.left, e.clientY - rect.top);
+  }
+  function onPlane(p: Vector2, plane: Plane) {
+    ray.setFromCamera(new Vector2((p.x / width) * 2 - 1, 1 - (p.y / height) * 2), camera);
+    return ray.ray.intersectPlane(plane, new Vector3());
+  }
+  function panCamera(from: Vector2, to: Vector2, scale = 1) {
+    // Keep the point on the equipment under the fingers as their midpoint
+    // moves. A fixed screen-to-world ratio drifts with aspect and camera tilt.
+    const anchor = onPlane(from, panelPlane);
+    if (scale !== 1) {
+      zoom = MathUtils.clamp(zoom * scale, 0.72, 2.7);
+      cameraPosition();
+    }
+    const end = onPlane(to, panelPlane);
+    if (anchor && end) {
+      pan.x = MathUtils.clamp(pan.x + anchor.x - end.x, -7, 7);
+      pan.y = MathUtils.clamp(pan.y + anchor.y - end.y, -6, 6);
+      cameraPosition();
+    }
   }
   // Touch targets have a minimum screen size, but also follow each piece
   // of equipment as the camera zooms in. Resolve overlaps by nearest centre.
@@ -551,17 +581,14 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
     pointers.set(e.pointerId, p);
     if (pointers.size > 1) {
       const other = [...pointers.values()].find((v) => v !== p)!;
-      zoom = MathUtils.clamp((zoom * p.distanceTo(other)) / Math.max(1, last.distanceTo(other)), 0.72, 2.7);
-      pan.x = MathUtils.clamp(pan.x - ((p.x - last.x) * 5) / width / zoom, -6, 6);
-      pan.y = MathUtils.clamp(pan.y + ((p.y - last.y) * 5) / height / zoom, -5, 5);
-      cameraPosition();
+      const scale = p.distanceTo(other) / Math.max(1, last.distanceTo(other));
+      panCamera(last.clone().lerp(other, 0.5), p.clone().lerp(other, 0.5), scale);
       return;
     }
     if (!gesture || (!gesture.dragged && p.distanceTo(gesture.start) < 5)) return;
     gesture.dragged = true;
     if (gesture.lead || (gesture.point && steps[current.index]?.kind === "link")) {
-      ray.setFromCamera(new Vector2((p.x / width) * 2 - 1, 1 - (p.y / height) * 2), camera);
-      dragTip = ray.ray.intersectPlane(plane, new Vector3()) ?? undefined;
+      dragTip = onPlane(p, dragPlane) ?? undefined;
       const id = nearest(points, p, 24);
       hover.visible = !!id;
       if (id) hover.position.copy(points.get(id)!);
@@ -572,14 +599,15 @@ export function createBench(canvas: HTMLCanvasElement, send: (command: Command) 
       showInstrument(dialMode(p));
       draw();
     } else {
-      if (zoom > 1.06 || e.shiftKey) {
-        pan.x = MathUtils.clamp(pan.x - ((p.x - last.x) * 11) / width / zoom, -7, 7);
-        pan.y = MathUtils.clamp(pan.y + ((p.y - last.y) * 11) / height / zoom, -6, 6);
-      } else {
+      // A drag on the locked dial moves the camera. Releasing it must not
+      // also change the range or clear an existing reading.
+      gesture.control = undefined;
+      if (zoom > 1.06 || e.shiftKey) panCamera(last, p);
+      else {
         azimuth = MathUtils.clamp(azimuth - (p.x - last.x) * 0.006, -0.65, 0.65);
         elevation = MathUtils.clamp(elevation + (p.y - last.y) * 0.006, -0.43, 0.6);
+        cameraPosition();
       }
-      cameraPosition();
     }
   }
   function cancelDrag() {

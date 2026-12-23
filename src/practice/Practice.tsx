@@ -63,6 +63,13 @@ function SheetView({ title, close, children }: { title: Sheet; close: () => void
   useEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
+    // Open the log with the relevant results in view, including the readings
+    // needed by calculation steps towards the end of the exercise.
+    const result = dialog.querySelector('.pv-chapter [aria-current="step"]')
+      ?? dialog.querySelector(".pv-chapter[open] li:last-child");
+    if (result) {
+      dialog.scrollTop = Math.max(0, result.getBoundingClientRect().bottom - dialog.getBoundingClientRect().bottom + 12);
+    }
     return () => dialog.close();
   }, []);
   return (
@@ -96,7 +103,7 @@ function JobLog({ s, busy, revisit }: { s: Session; busy: boolean; revisit: (ind
       <p>
         DB 01 · Ring final · B32 · Type A · 30 mA
         <br />
-        Practice record only. This cannot certify an installation.
+        Practice only. This is not a certificate.
       </p>
       {saved.repaired && (
         <p className="pv-note">
@@ -110,7 +117,7 @@ function JobLog({ s, busy, revisit }: { s: Session; busy: boolean; revisit: (ind
             ? "Wait for the test to finish before replaying a check."
             : tripped(s)
               ? "Record the trip time before replaying a check."
-              : "Select a completed check to practise it again. Your place and results are saved."}
+              : "Replay a completed check without losing your place or results."}
         </p>
       )}
       {chapters.map((name, index) => {
@@ -159,6 +166,7 @@ function LeadButton({ s, lead, send }: { s: Session; lead: Lead; send: (cmd: Com
     <button
       className={"pv-lead pv-" + lead}
       aria-pressed={s.selected === lead}
+      disabled={tripped(s)}
       onClick={() => send({ type: "select", lead })}
     >
       <i aria-hidden="true" />
@@ -225,9 +233,11 @@ export function Practice({ onClose }: { onClose?: () => void }) {
         : b.locked
           ? "Locked off"
           : b.main
-            ? b.rcbo && !tripped(shown)
-              ? "Ring live"
-              : "Main on"
+            ? tripped(shown)
+              ? "RCBO tripped"
+              : b.rcbo
+                ? "Ring live"
+                : "Main on"
             : "Main off";
   const currentSession = useRef(s);
   useEffect(() => {
@@ -279,13 +289,14 @@ export function Practice({ onClose }: { onClose?: () => void }) {
   useEffect(() => {
     try {
       localStorage.setItem(saveKey, save(s));
+      setStorageError(false);
     } catch {
       setStorageError(true);
     }
   }, [s]);
   useEffect(() => {
     if (dock.current) dock.current.scrollTop = 0;
-  }, [s.index]);
+  }, [s.index, s.message]);
   function focus(next: View) {
     setView(next);
     bench.current?.focus(next);
@@ -296,10 +307,13 @@ export function Practice({ onClose }: { onClose?: () => void }) {
     focus("all");
     open(null);
   }
-  const status = indicator && value === "0 V" ? "No indication" : value;
-  const auto = indicator || shown.mode === "V~";
-  const showRecord = step?.kind === "read" && (auto || Boolean(shown.result && shown.red && shown.black));
-  const assessing = preview?.cue.target === "display" && step?.kind === "read" && expected(shown);
+  const noIndication = indicator && value === "0 V";
+  const status = noIndication ? "No indication" : value;
+  const confirmation = noIndication ? "Confirm no indication" : value ? "Confirm indication" : "Confirm reading";
+  const auto = step?.kind === "read" && (indicator || step.range === "V~");
+  const readingReady = expected(shown);
+  const showRecord = auto || readingReady;
+  const assessing = preview?.cue.target === "display" && readingReady;
   const faultDetected = step?.kind === "read" && step.fault === shown.fault && !shown.repaired;
   const progress = Math.round((s.index / steps.length) * 100);
   const replayLocked = !!demo || busy || tripped(s);
@@ -404,6 +418,11 @@ export function Practice({ onClose }: { onClose?: () => void }) {
               {s.index + (complete ? 0 : 1)} / {steps.length}
             </button>
           </div>
+          {storageError && (
+            <div className="pv-note" role="alert">
+              Progress cannot be saved on this device.
+            </div>
+          )}
           {s.resume && (
             <div className="pv-replay">
               Replaying
@@ -560,6 +579,7 @@ export function Practice({ onClose }: { onClose?: () => void }) {
                           <button
                             key={mode}
                             aria-pressed={mode === shown.mode}
+                            disabled={tripped(shown)}
                             onClick={() => send({ type: "mode", mode })}
                           >
                             {mode}
@@ -570,11 +590,11 @@ export function Practice({ onClose }: { onClose?: () => void }) {
                     <div className="pv-leads">
                       <LeadButton s={shown} lead="red" send={send} />
                       <LeadButton s={shown} lead="black" send={send} />
-                      <button onClick={() => open("Test points")}>Points</button>
+                      <button disabled={tripped(shown)} onClick={() => open("Test points")}>Points</button>
                       <button
                         data-demo-target={action?.type === "park" || undefined}
                         onClick={() => send({ type: "park" })}
-                        disabled={!connected(shown)}
+                        disabled={tripped(shown) || !connected(shown)}
                       >
                         Park
                       </button>
@@ -597,7 +617,7 @@ export function Practice({ onClose }: { onClose?: () => void }) {
                       </div>
                     ) : (
                       <div className="pv-row">
-                        {step.kind === "read" && step.range === "LOOP" && expected(shown) && (
+                        {step.kind === "read" && step.range === "LOOP" && readingReady && (
                           <span className="pv-current">{prospective(step.pair, value)}</span>
                         )}
                         {!auto && !tripped(shown) && (
@@ -609,7 +629,7 @@ export function Practice({ onClose }: { onClose?: () => void }) {
                             {showRecord ? "Retest" : "TEST"}
                           </button>
                         )}
-                        {step.kind === "read" && ["Ω", "500 V"].includes(step.range) && expected(shown) && (
+                        {step.kind === "read" && ["Ω", "500 V"].includes(step.range) && readingReady && (
                           <button
                             data-demo-target={(assessing && faultDetected) || undefined}
                             onClick={() => send({ type: "report" })}
@@ -621,13 +641,10 @@ export function Practice({ onClose }: { onClose?: () => void }) {
                           <button
                             className="pv-primary"
                             data-demo-target={(assessing && !faultDetected) || undefined}
+                            disabled={!status}
                             onClick={() => send({ type: "record" })}
                           >
-                            {indicator
-                              ? status === "No indication"
-                                ? "Confirm no indication"
-                                : "Confirm indication"
-                              : "Record"}
+                            {indicator ? confirmation : "Record"}
                           </button>
                         )}
                       </div>
@@ -643,7 +660,7 @@ export function Practice({ onClose }: { onClose?: () => void }) {
             </>
           )}
           <footer>
-            <span>{storageError ? "Progress cannot be saved" : s.fault ? "Fault exercise" : "Simulation only"}</span>
+            <span>{s.fault ? "Fault exercise" : "Simulation only"}</span>
             <button disabled={!!demo} onClick={() => open("Practice options")}>
               <Icon name="help" />
               Controls &amp; scope

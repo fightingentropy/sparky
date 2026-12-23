@@ -298,7 +298,7 @@ final class ContentStoreTests: XCTestCase {
 
     func testNavigationPreferencesCanShowOnlyExamsAndLaunchThere() {
         let stored = NavigationPreferences.storageValue(
-            for: [.tools, .notes, .learn, .more]
+            for: [.tools, .notes, .learn, .practice, .more]
         )
 
         XCTAssertEqual(NavigationPreferences.visibleTabs(from: stored), [.exams])
@@ -316,23 +316,36 @@ final class ContentStoreTests: XCTestCase {
         XCTAssertFalse(NavigationPreferences.hiddenTabs(from: allHidden).contains(.tools))
     }
 
-    func testNavigationPreferencesIncludeLearnBetweenNotesAndExams() {
-        XCTAssertEqual(AppTab.allCases, [.tools, .notes, .learn, .exams, .more])
-        XCTAssertEqual(NavigationPreferences.visibleTabs(from: "[]"), [.tools, .notes, .learn, .exams, .more])
+    func testNavigationPreferencesIncludePracticeBesideLearn() {
+        let expected: [AppTab] = [.tools, .notes, .learn, .practice, .exams, .more]
+        XCTAssertEqual(AppTab.allCases, expected)
+        XCTAssertEqual(NavigationPreferences.visibleTabs(from: "[]"), expected)
         XCTAssertEqual(AppTab.learn.title, "Learn")
+        XCTAssertEqual(AppTab.practice.title, "Practice")
 
-        // A stored "learn" id hides the tab again rather than being dropped.
+        // Existing users can reach Practice even if they previously hid Learn.
         XCTAssertEqual(
             NavigationPreferences.visibleTabs(from: #"["learn","notes"]"#),
-            [.tools, .exams, .more]
+            [.tools, .practice, .exams, .more]
         )
-        // Choices saved while Learn was gone never mention it, so Learn shows up for them.
         let savedWithoutLearn = #"["exams","more","notes","tools"]"#
-        XCTAssertEqual(NavigationPreferences.visibleTabs(from: savedWithoutLearn), [.learn])
+        XCTAssertEqual(NavigationPreferences.visibleTabs(from: savedWithoutLearn), [.learn, .practice])
         XCTAssertEqual(NavigationPreferences.preferredTab(from: savedWithoutLearn), .learn)
 
-        let onlyLearn = NavigationPreferences.storageValue(for: [.tools, .notes, .exams, .more])
+        let onlyLearn = NavigationPreferences.storageValue(for: [.tools, .notes, .practice, .exams, .more])
         XCTAssertEqual(NavigationPreferences.visibleTabs(from: onlyLearn), [.learn])
+    }
+
+    func testAddingPracticeKeepsThePreviousLandingTab() {
+        let previouslyExamsOnly = #"["tools","notes","learn","more"]"#
+        XCTAssertEqual(NavigationPreferences.visibleTabs(from: previouslyExamsOnly), [.practice, .exams])
+        XCTAssertEqual(NavigationPreferences.preferredTab(from: previouslyExamsOnly), .exams)
+    }
+
+    func testNavigationPreferencesCanShowOnlyPracticeAndLaunchThere() {
+        let stored = NavigationPreferences.storageValue(for: [.tools, .notes, .learn, .exams, .more])
+        XCTAssertEqual(NavigationPreferences.visibleTabs(from: stored), [.practice])
+        XCTAssertEqual(NavigationPreferences.preferredTab(from: stored), .practice)
     }
 
     func testTabSymbolsExist() {

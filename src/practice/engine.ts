@@ -60,6 +60,13 @@ function checkpoint(s: Checkpoint) {
 export function save(s: Session) {
   return JSON.stringify({ ...checkpoint(s), resume: s.resume && checkpoint(s.resume) });
 }
+
+// A repaired job replays the retest from lead nulling onwards, whether
+// reached directly, by advancing through isolation, or from an older save.
+function repairedAt(job: Checkpoint, index: number) {
+  return job.repaired && index >= mftStart;
+}
+
 function restoreCheckpoint(saved: ReturnType<typeof checkpoint>): Checkpoint | null {
   const { index, fault, repaired, errors, mode, pendingTrip } = saved;
   if (
@@ -92,7 +99,7 @@ export function restore(raw: string | null): Session {
     const resume = saved.resume && restoreCheckpoint(saved.resume);
     if (!active) return resume || start();
     if (!resume || resume.index <= active.index || resume.fault !== active.fault || tripped(resume)) return active;
-    return { ...active, resume };
+    return { ...active, repaired: repairedAt(resume, active.index), resume };
   } catch {
     return start();
   }
@@ -249,7 +256,8 @@ function next(s: Session): Session {
       : keep && s.black && following.pair.includes(s.black)
         ? "red"
         : s.selected;
-  return { ...s, index, ...(keep ? { selected } : parked), message: "", result: "" };
+  const repaired = repairedAt(s.resume ?? s, index);
+  return { ...s, index, repaired, ...(keep ? { selected } : parked), message: "", result: "" };
 }
 
 export function expected(s: Session) {
@@ -287,7 +295,7 @@ function runCommand(s: Session, cmd: Command): Session {
       index,
       mode,
       errors: resume.errors,
-      repaired: resume.repaired && index >= mftStart,
+      repaired: repairedAt(resume, index),
       resume
     };
   }
@@ -332,7 +340,8 @@ function runCommand(s: Session, cmd: Command): Session {
     }
     case "mode":
       if (indicator) return reject(s, "Use the dedicated two-pole detector to prove dead.");
-      if (cmd.mode !== s.mode && connected(s)) return reject(s, "Park both probes before changing range.");
+      if (cmd.mode === s.mode) return s;
+      if (connected(s)) return reject(s, "Park both probes before changing range.");
       return { ...clear, mode: cmd.mode };
     case "short":
       if (!dead || s.mode !== "Ω" || step.kind !== "null")

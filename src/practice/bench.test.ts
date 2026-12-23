@@ -3,6 +3,7 @@ import {
   Mesh,
   Ray,
   TubeGeometry,
+  Vector2,
   Vector3,
   type BufferGeometry,
   type PerspectiveCamera,
@@ -50,6 +51,8 @@ function rig(width: number, height: number) {
   const canvas = Object.assign(new EventTarget(), {
     clientWidth: width,
     clientHeight: height,
+    getBoundingClientRect: () => ({ left: 0, top: 0 }),
+    setPointerCapture: noop as HTMLCanvasElement["setPointerCapture"],
     style: { cursor: "grab" }
   });
   vi.stubGlobal("document", { createElement: () => ({ getContext }) });
@@ -133,6 +136,17 @@ function rig(width: number, height: number) {
     const model = id in kit.points ? kit : board;
     return model.group.localToWorld(new Vector3(...model.points[id]));
   }
+
+  function screen(position: Vector3) {
+    const { x, y } = position.clone().project(camera);
+    return new Vector2(((1 + x) * canvas.clientWidth) / 2, ((1 - y) * canvas.clientHeight) / 2);
+  }
+  function pointer(type: "down" | "move" | "up" | "cancel", pointerId: number, p: Vector2) {
+    canvas.dispatchEvent(
+      Object.assign(new Event("pointer" + type), { button: 0, pointerId, clientX: p.x, clientY: p.y })
+    );
+  }
+  const dial = () => screen(kit.group.localToWorld(new Vector3(...kit.controls.dial)));
 
   function checkReadout() {
     const { centre, width, height } = kit.readout;
@@ -236,8 +250,95 @@ function rig(width: number, height: number) {
     expect(frame).toBeUndefined();
   }
 
-  return { bench, pose, sample, seated, dispose, canvas, resize };
+  return {
+    bench, pose, sample, seated, dispose, canvas, resize, screen, contact, probe, dial, pointer, send, checkReadout
+  };
 }
+
+describe("3D practice on a phone", () => {
+  it("does not change range when dragging the camera from a connected dial", () => {
+    const { bench, dial, pointer, send, dispose } = rig(358, 160);
+    const parked = { ...start(), index: mftStart + 1, mode: "Ω" as const };
+    const measured = apply({ ...parked, red: "MET", black: "bond" }, { type: "test" });
+    expect(measured.result).not.toBe("");
+    bench.update(measured, false, true);
+    bench.focus("tester");
+    const centre = dial();
+    const end = centre.clone().add(new Vector2(-30, 0));
+    pointer("down", 1, centre);
+    pointer("move", 1, end);
+    pointer("up", 1, end);
+    expect(send).not.toHaveBeenCalled();
+    expect(dial().distanceTo(centre)).toBeGreaterThan(0);
+
+    bench.update({ ...parked, mode: "OFF" }, false, true);
+    bench.focus("tester");
+    pointer("down", 2, centre);
+    pointer("move", 2, end);
+    pointer("up", 2, end);
+    expect(send).toHaveBeenCalledExactlyOnceWith({ type: "mode", mode: "Ω" });
+    send.mockClear();
+    dispose();
+  });
+
+  it.each([160, 250])("keeps a terminal under the fingers when pinching and panning at 358 × %i", (height) => {
+    const { bench, contact, pointer, screen, dispose } = rig(358, height);
+    bench.update(start(), false, true);
+    const target = () => screen(contact("L"));
+    const centre = target();
+    const before = screen(contact("N")).distanceTo(centre);
+    const left = centre.clone().add(new Vector2(-30, 10));
+    const right = centre.clone().add(new Vector2(50, 10));
+    pointer("down", 1, centre.clone().add(new Vector2(-20, 0)));
+    pointer("down", 2, centre.clone().add(new Vector2(20, 0)));
+    pointer("move", 1, left);
+    pointer("move", 2, right);
+    pointer("up", 1, left);
+    pointer("up", 2, right);
+    expect(target().distanceTo(left.lerp(right, 0.5))).toBeLessThan(1);
+    expect(screen(contact("N")).distanceTo(target())).toBeGreaterThan(before * 1.9);
+
+    const moved = target().add(new Vector2(18, 12));
+    pointer("down", 3, target());
+    pointer("move", 3, moved);
+    pointer("up", 3, moved);
+    expect(target().distanceTo(moved)).toBeLessThan(1);
+    dispose();
+  });
+
+  it("stacks the equipment when that gives larger targets and frames joined tips after Show me", () => {
+    const { bench, canvas, contact, screen, resize, checkReadout, sample, probe, pose, dispose } = rig(358, 250);
+    bench.update(start(), false, true);
+    const gap = () => screen(contact("L")).distanceTo(screen(contact("N")));
+    const stacked = gap();
+    expect(screen(contact("P1")).y - screen(contact("L")).y).toBeGreaterThan(100);
+    const learner = { ...start(), index: mftStart, mode: "Ω" as const };
+    const joined = apply(learner, { type: "short" });
+    bench.update(joined, false, true);
+    bench.focus("tester");
+    const motion = demonstration(learner).find((cue) => cue.command?.type === "short")!;
+    sample(motion, 1);
+    checkReadout();
+    canvas.clientHeight = 160;
+    resize();
+    sample(motion, 1);
+    checkReadout();
+    expect(stacked).toBeGreaterThan(gap() * 1.1);
+    bench.update(joined, false, true);
+    for (const height of [160, 250, 475]) {
+      canvas.clientHeight = height;
+      resize();
+      pose();
+      for (const lead of ["red", "black"] as const) {
+        const bounds = new Box3().setFromObject(probe(lead), true);
+        expect(screen(bounds.max).y).toBeGreaterThan(0);
+        expect(screen(bounds.min).y).toBeLessThan(height);
+      }
+      checkReadout();
+    }
+    dispose();
+  });
+});
 
 describe("3D practice demonstrations", () => {
   it.each([

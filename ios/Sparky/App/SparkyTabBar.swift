@@ -7,6 +7,7 @@ extension AppTab {
         case .tools: "wrench.adjustable" + (selected ? ".fill" : "")
         case .notes: selected ? "doc.text.fill" : "doc.text"
         case .learn: selected ? "point.topleft.down.to.point.bottomright.curvepath.fill" : systemImage
+        case .practice: selected ? "cube.fill" : systemImage
         case .exams: selected ? "checklist.checked" : "checklist"
         case .more: selected ? "ellipsis.circle.fill" : "ellipsis.circle"
         }
