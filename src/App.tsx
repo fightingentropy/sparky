@@ -51,7 +51,7 @@ import {
   type CheatSheetSection,
   type ReferenceTable
 } from "./cheatSheetSections";
-import { LEARN_ROADMAP } from "./learnRoadmap";
+import { LEARN_OUTLINE } from "./learnOutline";
 
 type PageId = NavigationPageId | "interactive" | "settings";
 
@@ -691,7 +691,7 @@ export default function App() {
         keywords: "help keyboard shortcuts",
         action: () => setHelpOpen(true)
       },
-      ...LEARN_ROADMAP.stages.flatMap((stage, stageIndex) =>
+      ...LEARN_OUTLINE.stages.flatMap((stage, stageIndex) =>
         stage.topics.map((topic) => ({
           title: topic.title,
           subtitle: `Learn · Stage ${stageIndex + 1}: ${stage.title}`,

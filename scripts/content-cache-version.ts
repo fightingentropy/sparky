@@ -16,6 +16,7 @@ export const CONTENT_CACHE_INPUT_PATHS = [
   "src/examSolutionTables.ts",
   "src/fundamentalInspectionExam.ts",
   "src/initialVerificationExam.ts",
+  "src/learnOutline.ts",
   "src/learnRoadmap.ts",
   "src/learnRoadmapCopy.ts",
 ] as const;
