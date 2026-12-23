@@ -55,9 +55,10 @@ export default defineConfig({
         ]
       },
       workbox: {
-        // Precache the app shell only. The heavy three.js chunks and per-exam
-        // JSON are deliberately lazy-loaded at runtime, so we exclude them from
-        // the install-time precache and cache them on first actual use via
+        // Precache the app shell and the exam page the app opens on, so it starts
+        // offline after one visit. The heavy three.js chunks and per-exam JSON
+        // are deliberately lazy-loaded at runtime, so we exclude them from the
+        // install-time precache and cache them on first actual use via
         // runtimeCaching below. Precaching everything (the old `json` glob plus
         // the react-three chunks) inflated the install payload to ~3.3 MB and
         // defeated the lazy-load architecture.
@@ -66,7 +67,6 @@ export default defineConfig({
           "assets/react-three-*.js",
           "assets/three-core*.js",
           "assets/three-examples-*.js",
-          "assets/ExamPage-*.js",
           "assets/InteractivePage-*.js",
           "assets/FaultFinding-*.*",
           "assets/PanelTrainer-*.*",
@@ -119,7 +119,7 @@ export default defineConfig({
             // Vite-hashed URLs make CacheFirst safe without adding megabytes to
             // the service worker's initial install transaction.
             urlPattern:
-              /\/assets\/(ExamPage|InteractivePage|FaultFinding|PanelTrainer|Practice|pdfmake|vfs_fonts)-.*\.(?:js|css)$/,
+              /\/assets\/(InteractivePage|FaultFinding|PanelTrainer|Practice|pdfmake|vfs_fonts)-.*\.(?:js|css)$/,
             handler: "CacheFirst",
             options: {
               cacheName: `lazy-pages-${CONTENT_CACHE_VERSION}`,

@@ -16,6 +16,7 @@
     "test:ios": "bun run scripts/test-ios.ts",
     "typecheck": "tsc -b",
     "lint": "eslint .",
+    "bench": "bun run scripts/bench-web.ts",
     "check:web": "bun run lint && bun run test && bun run build",
     "check:content": "bun run scripts/check-ios-content.ts",
     "check:native": "bun run test:ios",

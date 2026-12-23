@@ -22,7 +22,6 @@ if (runtimeRouteStart < 0) {
 
 const precache = serviceWorker.slice(0, runtimeRouteStart);
 for (const lazyAsset of [
-  "ExamPage-",
   "InteractivePage-",
   "FaultFinding-",
   "PanelTrainer-",
@@ -38,9 +37,9 @@ for (const lazyAsset of [
   }
 }
 
-// The app shell cannot start offline without React.
-if (!/assets\/react-[\w-]+\.js/.test(precache)) {
-  throw new Error("dist/sw.js must precache the React chunk");
+// Without these the installed app opens on a blank page when offline.
+for (const [name, pattern] of [["React", /assets\/react-[\w-]+\.js/], ["exam page", /assets\/ExamPage-[\w-]+\.js/]] as const) {
+  if (!pattern.test(precache)) throw new Error(`dist/sw.js must precache the ${name} chunk`);
 }
 
 const expectedContentVersion = contentCacheVersion(rootDir);
