@@ -52,7 +52,10 @@ export function examAssets(rootDir: string): Plugin {
       return `export default { ${entries.join(", ")} };`;
     },
     configureServer(server) {
-      const inputs = CONTENT_CACHE_INPUT_PATHS.map((path) => normalizePath(resolve(rootDir, path)));
+      // The last two set how many questions a test serves and the focused papers' titles.
+      const inputs = [...CONTENT_CACHE_INPUT_PATHS, "src/examUtils.ts", "src/examTaxonomy.ts"].map((path) =>
+        normalizePath(resolve(rootDir, path))
+      );
       server.watcher.on("all", (_event, file) => {
         const changed = normalizePath(file);
         if (!examFiles || !inputs.some((input) => changed === input || changed.startsWith(`${input}/`))) return;
